@@ -154,7 +154,6 @@ note=$(find "$home/state/inbox" -maxdepth 1 -name '*.note' | head -1)
 assert_grep "source=lavish" "$note" "the note records source=lavish"
 assert_grep "request_id=lavish:abc123def4567890:3f2ac1b0-1111-4000-8000-000000000001" "$note" \
   "the request id is the accepted session key and batch id"
-body=$(note_body "$note")
 assert_grep "> please fix the header" "$note" "the captain message is quoted in the body"
 assert_grep "make this bigger" "$note" "each annotation prompt is kept"
 assert_grep "board: $board" "$note" "the note carries the board path"
