@@ -3756,6 +3756,19 @@ rerecord_device_shifted_pr_poll() {  # <id>
   return 0
 }
 
+# The arm check consumes locks and markers under $STATE. When it fails only
+# because the state directory itself was torn down mid-cycle (every lock and
+# marker loses its parent), report the teardown with the same reason the
+# top-of-loop check logs, not an unactionable consumption failure.
+recovery_check_failed_exit() {
+  if [ ! -d "$STATE" ]; then
+    echo "watcher: exiting - state directory no longer exists: $STATE" >&2
+    exit 1
+  fi
+  echo "watcher: recovery state could not be consumed safely" >&2
+  exit 1
+}
+
 resurface_after_downtime() {
   # Handling successors already have a predecessor-delivered wake on the way.
   # Re-announcing from this cycle is what turned a lost handshake into an
@@ -3763,19 +3776,15 @@ resurface_after_downtime() {
   # handoff after consuming the predecessor's rows, making any row left for
   # main a recoverable downtime episode.
   if [ "${FM_WATCH_HANDLING_SUCCESSOR:-0}" = 1 ]; then
-    if ! fm_recovery_marker_arm_check "$WATCHER_DOWNTIME_MARKER"; then
-      echo "watcher: recovery state could not be consumed safely" >&2
-      exit 1
-    fi
+    fm_recovery_marker_arm_check "$WATCHER_DOWNTIME_MARKER" \
+      || recovery_check_failed_exit
     [ "$FM_RECOVERY_MARKER_ACTION" = recover ] || return 0
     handling_successor_has_queued_row || return 0
     wake "check: rearm-resurface"
   fi
   if [ "$WATCHER_RECOVERY_PENDING" -ne 1 ]; then
-    if ! fm_recovery_marker_arm_check "$WATCHER_DOWNTIME_MARKER"; then
-      echo "watcher: recovery state could not be consumed safely" >&2
-      exit 1
-    fi
+    fm_recovery_marker_arm_check "$WATCHER_DOWNTIME_MARKER" \
+      || recovery_check_failed_exit
     [ "$FM_RECOVERY_MARKER_ACTION" = recover ] || return 0
   fi
   wake "check: rearm-resurface"
