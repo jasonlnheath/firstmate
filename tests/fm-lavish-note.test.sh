@@ -4,12 +4,15 @@
 # Covers the inbound connection contract end to end at the script level:
 #   - hook payload -> one inbox note (source=lavish, request-id idempotency,
 #     body shape whose structural lines captain text cannot forge),
-#   - the out-of-tree path guard (another home's board is skipped),
+#   - board coverage: recorded worker copies are filed, an unclaimed board
+#     goes to the primary home, secondmate homes stand down for unclaimed
+#     boards and leave each other's roots alone,
 #   - malformed payload refusal,
 #   - the go-live cutoff: the stranded-prompt sweep never re-files the stored
 #     pre-live backlog (captain's call), and only covers post-live sends,
-#   - the sweep's age, live-runner, and already-covered guards plus its
-#     idempotency (the hook and the sweep share one request-id namespace),
+#   - the sweep's age, live-runner, already-covered, and coverage guards plus
+#     its idempotency (the hook and the sweep share one request-id namespace),
+#   - a poll that dies after the destructive take leaves the note's full text,
 #   - the board receipt hooks: drain --ack and reply each push one line through
 #     the board reply lane, and the push stands down while a live poll runner
 #     owns the board.
@@ -139,15 +142,79 @@ assert_equals "2" "$(count_notes "$home")" "a distinct accept time is a distinct
 assert_equals "2" "$(count_wakes "$home")" "the second note announces its own wake"
 pass "a distinct accepted batch files its own note"
 
-# --- another home's board is never filed here --------------------------------
+# --- board coverage: who files which board ----------------------------------
 
-outside="$TMP_ROOT/outside/board.html"
-mkdir -p "$(dirname "$outside")"
-printf '<html></html>\n' >"$outside"
-payload "$outside" ffeeffeeffeeffff 2026-11-30T12:10:00.000Z "other home" \
-  | run_note "$home" >/dev/null 2>&1 || fail "out-of-tree boards exit 0"
-assert_equals "2" "$(count_notes "$home")" "an out-of-tree board files nothing here"
-pass "the receiver stands down for another home's board"
+# A board hosted in a recorded worker copy (state/*.meta worktree=) is filed.
+home=$(make_home worker-copy)
+worker="$TMP_ROOT/pool-worktree/proj"
+mkdir -p "$worker/.lavish"
+printf '<html></html>\n' >"$worker/.lavish/board.html"
+printf 'endpoint_task_id=some-task\nworktree=%s\nkind=ship\n' "$worker" \
+  >"$home/state/some-task.meta"
+payload "$worker/.lavish/board.html" wor1234567890abc 2026-11-30T12:00:00.000Z \
+  "from a worker copy" | run_note "$home" >/dev/null \
+  || fail "a worker-copy board should file"
+assert_equals "1" "$(count_notes "$home")" "a recorded worker copy's board is filed"
+note=$(find "$home/state/inbox" -maxdepth 1 -name '*.note' | head -1)
+assert_grep "board: $worker/.lavish/board.html" "$note" \
+  "the worker-copy board path is recorded"
+pass "the receiver files boards hosted in recorded worker copies"
+
+# A board whose worker is already gone (no record anywhere) is unclaimed and
+# goes to the primary home.
+home=$(make_home unclaimed)
+stranded="$TMP_ROOT/returned-slot/proj/.lavish/board.html"
+mkdir -p "$(dirname "$stranded")"
+printf '<html></html>\n' >"$stranded"
+payload "$stranded" unc1234567890abc 2026-11-30T12:10:00.000Z "worker already gone" \
+  | run_note "$home" >/dev/null || fail "an unclaimed board should file at the primary"
+assert_equals "1" "$(count_notes "$home")" "the primary home files the unclaimed board"
+assert_equals "1" "$(count_wakes "$home")" "the unclaimed board's note announces its wake"
+pass "a board whose worker is already gone goes to the primary home"
+
+# A secondmate home (the .fm-secondmate-home marker) never files an
+# unclaimed board: the primary owns it.
+matehome=$(make_home mate)
+printf 'win-rice\n' >"$matehome/.fm-secondmate-home"
+payload "$stranded" mat1234567890abc 2026-11-30T12:15:00.000Z "not mine" \
+  | run_note "$matehome" >/dev/null 2>&1 || fail "the secondmate receiver exits 0"
+assert_equals "0" "$(count_notes "$matehome")" "a secondmate files no unclaimed board"
+pass "a secondmate home stands down for unclaimed boards"
+
+# Boards under a secondmate home root belong to that secondmate, never to the
+# primary that recorded the secondmate's spawn.
+home=$(make_home with-mate)
+mate_root="$TMP_ROOT/mate-home"
+mkdir -p "$mate_root/.lavish"
+printf '<html></html>\n' >"$mate_root/.lavish/board.html"
+printf 'endpoint_task_id=win-rice\nworktree=%s\nkind=secondmate\n' "$mate_root" \
+  >"$home/state/win-rice.meta"
+payload "$mate_root/.lavish/board.html" mro1234567890abc 2026-11-30T12:20:00.000Z \
+  "mate board" | run_note "$home" >/dev/null 2>&1 \
+  || fail "the secondmate-root receiver exits 0"
+assert_equals "0" "$(count_notes "$home")" "the primary leaves a secondmate root's boards alone"
+# ... and that secondmate's own home does file its own tree's board.
+own_board="$matehome/.lavish/board.html"
+mkdir -p "$matehome/.lavish"
+printf '<html></html>\n' >"$own_board"
+payload "$own_board" mro1234567890abd 2026-11-30T12:22:00.000Z \
+  "own tree board" | run_note "$matehome" >/dev/null \
+  || fail "the secondmate's own home should file its board"
+assert_equals "1" "$(count_notes "$matehome")" "the secondmate home files its own tree's board"
+pass "boards under a secondmate home root are left to that secondmate"
+
+# The secondmate registry's home roots are honored even without a live meta.
+home=$(make_home registry)
+mate_root2="$TMP_ROOT/mate-home-2"
+mkdir -p "$mate_root2/.lavish"
+printf '<html></html>\n' >"$mate_root2/.lavish/board.html"
+printf -- '- local-mate - does local work (home: %s; scope: x; projects: ; added 2026-11-30)\n' \
+  "$mate_root2" >"$home/data/secondmates.md"
+payload "$mate_root2/.lavish/board.html" reg1234567890abc 2026-11-30T12:25:00.000Z \
+  "registry mate board" | run_note "$home" >/dev/null 2>&1 \
+  || fail "the registry receiver exits 0"
+assert_equals "0" "$(count_notes "$home")" "a registry-declared secondmate root is skipped"
+pass "the secondmate registry's home roots are honored"
 
 # --- malformed payloads fail loudly, filing nothing --------------------------
 
@@ -287,6 +354,64 @@ LAVISH_AXI_STATE_DIR="$statedir" FM_LAVISH_SWEEP_INTERVAL=0 run_note "$home" --s
   || fail "the sweep should exit 0"
 assert_equals "0" "$(count_notes "$home")" "fresh pending prompts wait for the faster lanes"
 pass "fresh sends are not swept while the fast lanes own them"
+
+# The sweep covers a stranded board in a worker copy the worker abandoned.
+home=$(make_home sweep-worker)
+worker2="$TMP_ROOT/pool-worktree-2/proj"
+mkdir -p "$worker2/.lavish"
+printf '<html></html>\n' >"$worker2/.lavish/board.html"
+statedir="$TMP_ROOT/state-worker"
+write_state "$statedir" "$(session_json "$worker2/.lavish/board.html" \
+  swk1234567890abc feedback 2026-11-30T09:00:00.000Z "$PROMPTS")"
+printf '2026-11-30T08:00:00Z\n' >"$home/state/lavish-note-live"
+LAVISH_AXI_STATE_DIR="$statedir" FM_LAVISH_SWEEP_INTERVAL=0 run_note "$home" --sweep >/dev/null 2>&1 \
+  || fail "the sweep should exit 0"
+assert_equals "1" "$(count_notes "$home")" "a stranded worker-copy board is swept"
+note=$(find "$home/state/inbox" -maxdepth 1 -name '*.note' | head -1)
+assert_grep "> pick up these words" "$note" "the abandoned worker's words reach the note"
+pass "the sweep files stranded worker-copy boards"
+
+# A secondmate's sweep stands down for an unclaimed board (the primary owns it).
+home=$(make_home sweep-mate)
+printf 'win-rice\n' >"$home/.fm-secondmate-home"
+stranded2="$TMP_ROOT/returned-slot-2/board.html"
+mkdir -p "$(dirname "$stranded2")"
+printf '<html></html>\n' >"$stranded2"
+statedir="$TMP_ROOT/state-mate-sweep"
+write_state "$statedir" "$(session_json "$stranded2" \
+  smt1234567890abc feedback 2026-11-30T09:00:00.000Z "$PROMPTS")"
+printf '2026-11-30T08:00:00Z\n' >"$home/state/lavish-note-live"
+LAVISH_AXI_STATE_DIR="$statedir" FM_LAVISH_SWEEP_INTERVAL=0 run_note "$home" --sweep >/dev/null 2>&1 \
+  || fail "the secondmate sweep should exit 0"
+assert_equals "0" "$(count_notes "$home")" "a secondmate sweeps no unclaimed board"
+pass "a secondmate's sweep stands down for unclaimed boards"
+
+# A poll that dies after the destructive take (takeFeedback consumes the
+# queued batch) still leaves the hook's note holding the full text.
+home=$(make_home poll-take)
+board=$(make_board "$home" poll-take/board.html)
+statedir="$TMP_ROOT/state-poll-take"
+write_state "$statedir" "$(session_json "$board" \
+  pol1234567890abc feedback 2026-11-30T09:00:00.000Z "$PROMPTS")"
+printf '2026-11-30T08:00:00Z\n' >"$home/state/lavish-note-live"
+payload "$board" pol1234567890abc 2026-11-30T09:00:00.000Z "the whole batch text" \
+  | run_note "$home" >/dev/null || fail "the hook-side note should file"
+python3 - "$statedir/state.json" <<'PY'
+import json, sys
+path = sys.argv[1]
+state = json.load(open(path))
+for session in state["sessions"].values():
+    session["prompts"] = []      # the poll's takeFeedback consumed the batch
+    session["delivery_seq"] = 1
+json.dump(state, open(path, "w"))
+PY
+note=$(find "$home/state/inbox" -maxdepth 1 -name '*.note' | head -1)
+assert_grep "> the whole batch text" "$note" "the note holds the message after the take"
+assert_grep "make this bigger" "$note" "every annotation of the taken batch survives"
+LAVISH_AXI_STATE_DIR="$statedir" FM_LAVISH_SWEEP_INTERVAL=0 run_note "$home" --sweep >/dev/null 2>&1 \
+  || fail "the post-take sweep should exit 0"
+assert_equals "1" "$(count_notes "$home")" "the taken batch is not re-filed"
+pass "a poll dying after the take leaves the note holding the full text"
 
 # --- go-live is recorded once and never moved --------------------------------
 
