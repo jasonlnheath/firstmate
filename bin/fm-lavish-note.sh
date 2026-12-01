@@ -113,7 +113,7 @@ for p in prompts:
         if tag and tag != "message":
             where = " [%s" % tag
             if text:
-                where += ' "%s"' % (str(text)[:80])
+                where += ' "%s"' % (" ".join(str(text).split())[:80])
             where += "]"
         parts.append("> (%s)%s\n%s" % (uid or "note", where, quote(prompt)))
 
