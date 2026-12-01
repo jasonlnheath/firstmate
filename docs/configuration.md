@@ -2988,6 +2988,7 @@ FM_MAIL_CHECK_BUDGET=15   # seconds allowed for one standing mail poll; valid 5.
 FM_MAIL_POLL_MAX_WAKES=20   # per-poll wake cap for a mail poll; valid 1..200, keeps a flood from flooding firstmate
 FM_MAIL_TIMEOUT=20   # mail-plane IMAP/SMTP socket timeout in seconds; invalid or non-positive values become 20
 FM_TG_LOCK_WAIT=30   # seconds one Telegram-lane send waits for the send lock before it journals a lock-busy failure and exits 1 (bin/fm-tg.sh)
+FM_LAVISH_NOTE_MAX_BYTES=65536   # bound on one Lavish board-Send note body; a body over it is filed as the saved-payload fallback note instead, and invalid values use 65536 (bin/fm-lavish-note.sh)
 FM_TOOL_UPDATE_INTERVAL=900   # seconds between watched-tool probe sweeps; 0 probes on every run, other values must be 60..86400
 FM_TOOL_UPDATE_PROBE_SECS=5   # 1..30 seconds allowed for one version or git probe
 FM_TOOL_UPDATE_BUDGET_SECS=20   # 1..120 seconds allowed for a whole watched-tool sweep; cut to fit FM_CHECK_TIMEOUT, and the cut is reported
