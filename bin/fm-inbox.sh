@@ -108,9 +108,14 @@
 #
 # PRIVACY: `say` sends your audio and `ask` sends your question to Bedrock.
 # `note`, `announce`, `reply`, `receipts`, `ready`, `status`, `list` and `drain`
-# make no network call at all, except the source=tg receipt push on `reply`
-# and `drain --ack`, which is off unless gitignored config/tg-target exists
-# (the `note --source` paragraph above owns that best-effort path).
+# make no network call at all, except two receipt pushes on `reply` and
+# `drain --ack`: the source=tg push through bin/fm-tg.sh, off unless
+# gitignored config/tg-target exists, and the source=lavish board push
+# through bin/fm-procevent-lavish.sh, which reaches the Lavish server that
+# served the board - the host saved in its session store, which need not be
+# this host (a LAN address a phone reviews over, for example). Both pushes
+# are best effort and never change this command's exit status or stdout (the
+# `note --source` paragraphs above own those paths).
 #
 # `note` is also the queueing half of the spoken interface: when the voice agent
 # in bin/fm-voice-relay.py hands real work over to firstmate, it runs this

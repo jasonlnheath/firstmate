@@ -14,23 +14,32 @@
 #           pushes one JSON payload per accepted Send: `session` (file, key,
 #           status, session_ended/ended_by when the send ended the session),
 #           `prompts` (the exact batch a poll would hand the agent), and `at`
-#           (the server's accept time). The receiver files ONE note through
+#           (the server's updated_at, stamped milliseconds after the batch's
+#           transcript entry). The receiver files ONE note through
 #           bin/fm-inbox.sh with `--request-id lavish:<key>:<at>` and
-#           `--source lavish`; the id is stable per accepted batch, so the
-#           server's one hook retry and any later re-file replay the original
-#           note instead of duplicating it, and a reservation orphaned by a
-#           crash is recovered by the same replay. Captain text is
-#           `> `-prefixed in the body and structural lines (board, source id,
-#           session, accept-at) are unprefixed trailers, so board text cannot
-#           forge them. FM_HOME must be set (the server passes it with
-#           `--feedback-hook-env`). Board coverage decides which home files:
-#           this home claims boards under its own tree, its project clones,
-#           and worker copies it recorded (state/*.meta `worktree=` lines);
-#           secondmate home roots are left to those homes; a board no home
-#           claims is filed by the primary home only, so a home carrying the
-#           `.fm-secondmate-home` marker stands down for it. Exit 0 when the
-#           note is filed or replayed, and also when the board belongs to
-#           another home; nonzero otherwise so the server logs the failed hook.
+#           `--source lavish`. The id's <at> is not the payload's field: it is
+#           the batch's accept stamp read from the session store's transcript
+#           (the newest user chat entry for the key, in the server's
+#           LAVISH_AXI_STATE_DIR/state.json, which the hook child inherits),
+#           because that transcript stamp is the one value this lane and the
+#           sweep lane can both derive for the same batch - keying one lane on
+#           updated_at and the other on the transcript stamp files the same
+#           batch twice. The id is stable per accepted batch, so the server's
+#           one hook retry and any later re-file replay the original note
+#           instead of duplicating it, and a reservation orphaned by a crash
+#           is recovered by the same replay. A Send that ended the session is
+#           recorded as `ended` whatever the payload's status line says.
+#           Captain text is `> `-prefixed in the body and structural lines
+#           (board, source id, session, accept-at) are unprefixed trailers,
+#           so board text cannot forge them. FM_HOME must be set (the server
+#           passes it with `--feedback-hook-env`). The one configured home
+#           files every board whose path resolves - worker copies, returned
+#           slots, anywhere on this computer's Lavish server - and nothing is
+#           skipped as another home's, so a send is never dropped for lack of
+#           an owner (second mates run on other computers against their own
+#           Lavish stores, outside this connection). Exit 0 when the note is
+#           filed or replayed and when the board path does not resolve;
+#           nonzero otherwise so the server logs the failed hook.
 #
 # go-live   Writes state/lavish-note-live once with the current UTC time and
 #           never moves it. The cutoff bounds the backstop: prompts accepted
@@ -40,21 +49,19 @@
 #
 # sweep     The backstop for a failed hook: prompts accepted by the server
 #           stay queued in its session store, so the sweep re-reads that store
-#           read-only and files a note for any batch no lane ever delivered,
-#           on boards this home claims (see `receiver` for the coverage rule:
-#           own tree, project clones, recorded worker copies, and - for the
-#           primary home only - boards no home claims). Guards, in order: the
-#           go-live marker must exist; each session's board must be claimed by
-#           this home; the
-#           batch's accept time (the newest user chat entry, updated_at as the
-#           fallback) must be at or after go-live (the backlog cutoff), older
-#           than the fresh-send age bound (FM_LAVISH_SWEEP_AGE seconds,
-#           default 600, so the hook and the poll lanes own fresh sends), and
-#           not owned by a live poll runner (state/procevent/<id>.runner with
-#           a live pid). The sweep files with the SAME request id the hook
-#           used, so whichever lane files first wins, the other replays, and
-#           nothing is duplicated. It never polls a session and never writes
-#           the Lavish state. Rate-limited by state/.lavish-note-sweep
+#           read-only and files a note for any batch no lane ever delivered.
+#           Guards, in order: the go-live marker must exist; the batch's
+#           accept stamp (the newest user chat entry, the same transcript
+#           value the receiver keys its request id on, with updated_at only as
+#           the fallback when the transcript holds no stamped user entry) must
+#           be at or after go-live (the backlog cutoff), older than the
+#           fresh-send age bound (FM_LAVISH_SWEEP_AGE seconds, default 600, so
+#           the hook and the poll lanes own fresh sends), and not owned by a
+#           live poll runner (state/procevent/<id>.runner with a live pid).
+#           The sweep files with the SAME request id the hook used, so
+#           whichever lane files first wins, the other replays, and nothing is
+#           duplicated. It never polls a session and never writes the Lavish
+#           state. Rate-limited by state/.lavish-note-sweep
 #           (FM_LAVISH_SWEEP_INTERVAL seconds, default 60; 0 disables the
 #           limit) so the watcher cycle can call it cheaply. Exit 0 always; a
 #           filing failure is logged to stderr and retried next sweep.
@@ -89,89 +96,6 @@ positive_int_env() {  # <name> <default>
 
 realpath_of() {
   perl -MCwd=realpath -e '$p = realpath($ARGV[0]); defined($p) or exit 1; print "$p\n"' "$1" 2>/dev/null
-}
-
-# --- board coverage -----------------------------------------------------------
-#
-# Which home files a board note. This home claims a board whose real path is
-# under this home's own tree, under one of its project clones, or under a
-# worker copy this home recorded (state/*.meta `worktree=` lines, secondmate
-# home roots excepted: those homes cover their own tree, and the secondmate
-# registry's `home:` roots are honored the same way). A board no home claims
-# is filed by the primary home only, so a home carrying the
-# `.fm-secondmate-home` marker stands down for it. Prints `claim` or
-# `skip: <reason>`; never fails, so a coverage surprise never drops a send
-# silently - an unresolvable check skips rather than files, and the other
-# home's sweep is the backstop.
-board_coverage() {  # <board-realpath>
-  local real=$1
-  if [ -z "${FM_HOME:-}" ] || [ -z "$real" ]; then
-    printf 'skip: no home to claim the board\n'
-    return 0
-  fi
-  FM_LAVISH_BOARD=$real FM_LAVISH_HOME=$FM_HOME FM_LAVISH_STATE=$STATE \
-    python3 <<'PY' 2>/dev/null || printf 'skip: the coverage check failed\n'
-import glob, os, sys
-
-real = os.environ["FM_LAVISH_BOARD"]
-fm_home = os.environ["FM_LAVISH_HOME"]
-state_dir = os.environ["FM_LAVISH_STATE"]
-
-
-def meta_roots():
-    claims, secondmates = [], []
-    for meta in glob.glob(os.path.join(state_dir, "*.meta")):
-        wt = kind = None
-        try:
-            for line in open(meta):
-                if line.startswith("worktree=") and wt is None:
-                    wt = line.split("=", 1)[1].strip()
-                elif line.startswith("kind=") and kind is None:
-                    kind = line.split("=", 1)[1].strip()
-        except OSError:
-            continue
-        if not wt:
-            continue
-        try:
-            wt = os.path.realpath(wt)
-        except OSError:
-            continue
-        (secondmates if kind == "secondmate" else claims).append(wt)
-    try:
-        for line in open(os.path.join(fm_home, "data", "secondmates.md")):
-            i = line.rfind(" (")
-            if i == -1:
-                continue
-            for field in line[i + 2:].rstrip(")\n").split("; "):
-                if field.startswith("home: ") and len(field) > 6:
-                    secondmates.append(os.path.realpath(field[6:].strip()))
-    except OSError:
-        pass
-    return claims, secondmates
-
-
-def under(path, root):
-    return bool(root) and (path == root or path.startswith(root + "/"))
-
-
-claims, secondmates = meta_roots()
-real = os.path.realpath(real)
-fm_home = os.path.realpath(fm_home)
-if any(under(real, r) for r in secondmates):
-    print("skip: a secondmate home owns this board")
-    sys.exit(0)
-roots = [fm_home]
-projects = os.path.join(fm_home, "projects")
-if os.path.isdir(projects):
-    roots.append(projects)
-if any(under(real, r) for r in roots + claims):
-    print("claim")
-    sys.exit(0)
-if os.path.exists(os.path.join(fm_home, ".fm-secondmate-home")):
-    print("skip: an unclaimed board goes to the primary home")
-else:
-    print("claim")
-PY
 }
 
 # --- shared note-body builder -----------------------------------------------
@@ -258,8 +182,34 @@ source_id_for() {  # <board> -> id or empty
 
 # --- receiver ----------------------------------------------------------------
 
+# The batch's accept stamp from the server's own session store: the newest
+# user chat entry for the key. The sweep derives the same value, so the two
+# lanes share one request-id namespace; the payload's `at` (updated_at) is
+# stamped milliseconds after this entry and is never used as identity.
+store_accept_at() {  # <statedir> <key> -> stamp or empty
+  [ -r "$1/state.json" ] || return 0
+  python3 - "$1/state.json" "$2" <<'PY'
+import json, sys
+try:
+    sessions = (json.load(open(sys.argv[1])) or {}).get("sessions") or {}
+except Exception:
+    sys.exit(0)
+session = sessions.get(sys.argv[2])
+if not isinstance(session, dict):
+    sys.exit(0)
+at = ""
+chat = session.get("chat")
+if isinstance(chat, list):
+    for entry in chat:
+        if isinstance(entry, dict) and entry.get("role") == "user" \
+                and isinstance(entry.get("at"), str):
+            at = entry["at"]
+print(at)
+PY
+}
+
 cmd_receive() {
-  local payload tmp parsed board key status ended_by at prompts source_id request_id body
+  local payload tmp parsed board key status ended_by at statedir prompts source_id request_id body
   [ -n "${FM_HOME:-}" ] || die "FM_HOME must be set for the Lavish hook receiver"
   STATE="${FM_STATE_OVERRIDE:-$FM_HOME/state}"
   need_python
@@ -281,26 +231,23 @@ board = session.get("file")
 key = session.get("key")
 if not isinstance(board, str) or not board or not isinstance(key, str) or not key:
     sys.exit(1)
-status = session.get("status") or ""
-ended_by = session.get("ended_by") if session.get("session_ended") else ""
-at = data.get("at") or ""
-print("\x1f".join([board, key, str(status), str(ended_by or ""), str(at)]))
+ended = bool(session.get("session_ended"))
+status = "ended" if ended else str(session.get("status") or "")
+ended_by = str(session.get("ended_by") or "") if ended else ""
+print("\x1f".join([board, key, status, ended_by]))
 PY
   ) || { rm -f -- "$tmp"; die "the hook payload is not a valid feedback object"; }
   rm -f -- "$tmp"
 
-  IFS=$'\x1f' read -r board key status ended_by at <<<"$parsed"
+  IFS=$'\x1f' read -r board key status ended_by <<<"$parsed"
   board=$(realpath_of "$board") || true
   if [ -z "$board" ]; then
     printf 'fm-lavish-note: the board path does not resolve; skipping\n' >&2
     return 0
   fi
-  verdict=$(board_coverage "$board")
-  case "$verdict" in
-    claim) ;;
-    *) printf 'fm-lavish-note: %s: %s\n' "$verdict" "$board" >&2; return 0 ;;
-  esac
-  [ -n "$at" ] || at=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
+  statedir="${LAVISH_AXI_STATE_DIR:-$HOME/.lavish-axi}"
+  at=$(store_accept_at "$statedir" "$key")
+  [ -n "$at" ] || die "no transcript accept stamp for session $key in $statedir/state.json"
 
   prompts=$(printf '%s\n' "$payload" | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin).get("prompts") or []))' 2>/dev/null) \
     || prompts="[]"
@@ -353,11 +300,6 @@ cmd_sweep() {
   age=$(positive_int_env FM_LAVISH_SWEEP_AGE 600)
 
   while IFS=$'\x1f' read -r board key status ended_by at source_id prompts; do
-    verdict=$(board_coverage "$board") || verdict='skip: the coverage check failed'
-    case "$verdict" in
-      claim) ;;
-      *) printf 'fm-lavish-note: sweep stands down, %s: %s\n' "$verdict" "$board" >&2; continue ;;
-    esac
     request_id="lavish:$key:$at"
     body=$(build_note_body "$board" "$status" "$ended_by" "$at" "$source_id" "$prompts") \
       || { printf 'fm-lavish-note: cannot build the sweep body for %s\n' "$request_id" >&2; continue; }
@@ -411,8 +353,8 @@ for key, session in sessions.items():
         continue
     status = str(session.get("status") or "")
     ended_by = str(session.get("ended_by") or "")
-    # The batch's accept time: the newest user chat entry, with the session's
-    # updated_at as the fallback value the hook payload carried.
+    # The batch's accept stamp, the same transcript value the receiver keys
+    # its request id on; updated_at only when no user entry carries a stamp.
     at = ""
     chat = session.get("chat")
     if isinstance(chat, list):
