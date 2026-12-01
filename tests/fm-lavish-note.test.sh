@@ -10,13 +10,17 @@
 #     still files, keyed on the session store's transcript stamp bounded by
 #     the payload's own accept time so an interleaved later accept cannot
 #     adopt its stamp,
-#   - the exit contract: a filing failure or an underivable identity exits
-#     nonzero so the outbox retries, an already-filed batch exits 0,
+#   - the exit contract: a filing failure exits nonzero so the outbox
+#     retries, an already-filed batch exits 0, and a payload whose CONTENT
+#     keeps a note from being filed (malformed JSON, a missing session field,
+#     an underivable identity, a body over the size bound) is never a
+#     permanent rejection: the payload is saved and a note pointing at it
+#     files, because the fork delivers batches oldest-first and one
+#     permanently-rejected batch would block every later Send,
 #   - the one configured home files every board: worker copies, boards whose
 #     worker is already gone, and a stale secondmate marker never stands it
 #     down,
 #   - a Send & End renders the ended trailer,
-#   - malformed payload refusal,
 #   - the board receipt hooks: drain --ack and reply each push one line through
 #     the board reply lane, and the push stands down while a live poll runner
 #     owns the board.
@@ -251,16 +255,26 @@ pass "an interleaved later accept cannot adopt this batch's identity"
 
 # --- the exit contract --------------------------------------------------------
 
-# No derivable identity: nonzero, so the outbox retries instead of losing the
-# send under an id nothing can reproduce.
+# No derivable identity (a legacy payload whose session entry is gone): the
+# payload is saved and a pointer note files, exit 0 - a permanent rejection
+# would block every later batch behind it in the oldest-first outbox.
 home=$(make_home recv-nostore)
 board=$(make_board "$home" nostore/board.html)
 export LAVISH_AXI_STATE_DIR="$TMP_ROOT/state-absent"
 payload "$board" nos1234567890abc "" 2026-11-30T12:00:00.481Z "words with no stamp" \
   | run_note "$home" >/dev/null 2>&1 && rc=0 || rc=$?
-expect_code 1 "$rc" "a fallback payload with no derivable stamp must exit nonzero"
-assert_equals "0" "$(count_notes "$home")" "no note is filed without a derivable stamp"
-pass "no derivable identity means nonzero: the outbox retries"
+expect_code 0 "$rc" "an underivable identity files the saved-payload note"
+assert_equals "1" "$(count_notes "$home")" "one saved-payload note is filed"
+note=$(find "$home/state/inbox" -maxdepth 1 -name '*.note' | head -1)
+assert_grep "reason: no transcript accept stamp" "$note" "the note names the reason"
+saved=$(grep -o "$home/state/lavish/payload-[0-9a-f]*\.json" "$note" | head -1)
+[ -n "$saved" ] || fail "the note points at the saved payload"
+[ -f "$saved" ] || fail "the saved payload file exists"
+assert_grep "words with no stamp" "$saved" "the payload is saved verbatim"
+payload "$board" nos1234567890abc "" 2026-11-30T12:00:00.481Z "words with no stamp" \
+  | run_note "$home" >/dev/null 2>&1 || fail "the retry should exit 0"
+assert_equals "1" "$(count_notes "$home")" "the retry replays the same pointer note"
+pass "no derivable identity files the saved payload instead of blocking"
 
 # A filing failure: nonzero, so the outbox retries until the note is durable.
 home=$(make_home recv-unwritable)
@@ -314,15 +328,46 @@ payload "$board" mar1234567890abc 3f2ac1b0-1111-4000-8000-000000000007 \
 assert_equals "1" "$(count_notes "$home")" "no board is skipped as another home's"
 pass "a stale secondmate marker never stands the receiver down"
 
-# --- malformed payloads fail loudly, filing nothing --------------------------
+# --- a payload whose content cannot become a note never blocks the outbox ----
 
-before=$(count_notes "$home")
+# Malformed JSON and a missing session field are permanent, content-derived
+# failures: the payload is saved, a note points at it, and the receiver exits
+# 0 so later batches are not blocked behind it.
+home=$(make_home malformed)
+board=$(make_board "$home" malformed/board.html)
 printf 'this is not json\n' | run_note "$home" >/dev/null 2>&1 && rc=0 || rc=$?
-expect_code 1 "$rc" "malformed JSON must exit nonzero"
+expect_code 0 "$rc" "malformed JSON must not be a permanent rejection"
 printf '{"session": {"key": "x"}}\n' | run_note "$home" >/dev/null 2>&1 && rc=0 || rc=$?
-expect_code 1 "$rc" "a payload without the session file must exit nonzero"
-assert_equals "$before" "$(count_notes "$home")" "malformed payloads file no note"
-pass "malformed payloads are refused without filing"
+expect_code 0 "$rc" "a payload without the session file must not block either"
+assert_equals "2" "$(count_notes "$home")" "each unfileable payload files its own pointer note"
+for note in $(find "$home/state/inbox" -maxdepth 1 -name '*.note' | sort); do
+  assert_grep "the complete payload is saved at" "$note" "the note points at the saved payload"
+  saved=$(grep -o "$home/state/lavish/payload-[0-9a-f]*\.json" "$note" | head -1)
+  [ -n "$saved" ] && [ -f "$saved" ] || fail "each pointer names an existing saved payload"
+done
+grep -q "this is not json" "$home/state/lavish/"payload-*.json \
+  || fail "the malformed payload is saved verbatim"
+printf 'this is not json\n' | run_note "$home" >/dev/null 2>&1 || fail "the retry should exit 0"
+assert_equals "2" "$(count_notes "$home")" "a retried unfileable payload replays its pointer"
+pass "malformed payloads file the saved-payload note and never block"
+
+# A body over the size bound (FM_LAVISH_NOTE_MAX_BYTES) is the same contract:
+# the payload is saved and a pointer note files.
+home=$(make_home oversized)
+board=$(make_board "$home" oversized/board.html)
+big=$(printf 'x%.0s' $(seq 1 200))
+export FM_LAVISH_NOTE_MAX_BYTES=64
+payload "$board" ove1234567890abc 3f2ac1b0-1111-4000-8000-000000000009 \
+  2026-11-30T12:00:00.441Z "$big" \
+  | run_note "$home" >/dev/null 2>&1 || fail "an oversized body should not block"
+unset FM_LAVISH_NOTE_MAX_BYTES
+note=$(find "$home/state/inbox" -maxdepth 1 -name '*.note' | head -1)
+assert_grep "reason: the note body exceeds the 64-byte bound" "$note" \
+  "the pointer note names the size reason"
+assert_grep "board: $board" "$note" "the pointer keeps the board path"
+assert_grep "$big" "$home/state/lavish/"payload-*.json \
+  || fail "the oversized payload is saved verbatim"
+pass "an oversized note body files the saved payload instead"
 
 # --- captain text cannot forge structural lines ------------------------------
 

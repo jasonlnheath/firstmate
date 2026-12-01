@@ -42,8 +42,17 @@
 #           against their own Lavish stores, outside this connection). Exit 0
 #           when the note is filed or replayed (an already-filed batch) and
 #           when the board path does not resolve, the one deliberate
-#           non-claim; nonzero on any other failure so the outbox keeps
-#           retrying until the captain's words are durable.
+#           non-claim. A payload whose CONTENT keeps a note from being filed -
+#           unparseable JSON, a missing session field, no derivable identity,
+#           or a body over FM_LAVISH_NOTE_MAX_BYTES (default 65536) - is never
+#           a permanent failure: the fork delivers batches oldest-first, so
+#           one permanently-rejected batch would block every later Send;
+#           instead the full payload is saved under state/lavish/payload-<hash>.json
+#           and a short note pointing at it is filed under a retry-safe
+#           fallback request id, then the receiver exits 0. Nonzero only for
+#           conditions a retry can fix (the inbox being down, staging
+#           failures), so the outbox keeps retrying until the captain's words
+#           are durable.
 #
 # The poll lane is untouched: the batch stays queued for `lavish-axi poll`
 # exactly as before, the runner's high-fidelity delivery and agent replies
@@ -146,6 +155,49 @@ source_id_for() {  # <board> -> id or empty
   case "$id" in lavish-[0-9a-f]*) printf '%s\n' "$id" ;; esac
 }
 
+# --- content-failure fallback --------------------------------------------------
+#
+# The fork delivers batches oldest-first, so one batch the receiver always
+# rejects would block every later Send. Any failure derived from the payload's
+# own content is therefore never permanent: the payload is saved under
+# state/lavish/payload-<hash>.json (the hash of the payload bytes, so a retry
+# of the same batch reuses the same file and the same request id) and a short
+# note pointing at it is filed instead. Only conditions a retry can fix keep
+# the nonzero exit.
+payload_fallback() {  # <payload> <reason> [board] [key] [at]
+  local payload=$1 reason=$2 board=${3:-} key=${4:-} at=${5:-}
+  local hash dir path tmp body request_id source_id
+  need_python
+  hash=$(printf '%s' "$payload" | sha256sum | awk '{print substr($1,1,16)}')
+  dir="$STATE/lavish"
+  path="$dir/payload-$hash.json"
+  if [ ! -e "$path" ]; then
+    mkdir -p "$dir" || die "cannot create $dir for the saved payload"
+    tmp=$(mktemp "$dir/.payload-$hash.XXXXXX") || die "cannot stage the saved payload"
+    printf '%s\n' "$payload" >"$tmp"
+    mv "$tmp" "$path"
+  fi
+  request_id="lavish:${key:-nosession}:fallback-$hash"
+  source_id=""
+  [ -z "$board" ] || source_id=$(source_id_for "$board")
+  body="> the Lavish board delivered a payload that could not be turned into a note.
+> reason: $reason
+> the complete payload is saved at $path
+"
+  [ -n "$board" ] && body="$body
+board: $board
+"
+  [ -n "$source_id" ] && body="$body
+lavish-source: $source_id
+"
+  body="$body
+session: unfileable payload
+accept-at: ${at:-unknown}
+"
+  printf 'fm-lavish-note: filing the saved-payload note for %s (%s)\n' "$request_id" "$reason" >&2
+  file_note "$request_id" "$body"
+}
+
 # The batch's accept stamp from the server's own session store, for a payload
 # an older build sent without a batch_id: the newest user chat entry for the
 # key at or before the bound (the payload's `at`, which the fork stamps after
@@ -177,13 +229,14 @@ PY
 # --- receiver ----------------------------------------------------------------
 
 cmd_receive() {
-  local payload tmp parsed board key status ended_by batch_id at prompts source_id request_id body statedir stamp
+  local payload tmp parsed board key status ended_by batch_id at prompts source_id request_id body statedir stamp max
   [ -n "${FM_HOME:-}" ] || die "FM_HOME must be set for the Lavish hook receiver"
   STATE="${FM_STATE_OVERRIDE:-$FM_HOME/state}"
   need_python
   payload=$(cat; printf .)
   payload=${payload%.}
-  [ -n "$payload" ] || die "the hook payload is empty"
+  [ -n "$payload" ] \
+    || { payload_fallback "$payload" "the hook payload was empty"; return $?; }
 
   tmp=$(mktemp "${TMPDIR:-/tmp}/fm-lavish-payload.XXXXXX") || die "cannot stage the payload"
   printf '%s\n' "$payload" >"$tmp"
@@ -210,7 +263,8 @@ prompts = data.get("prompts")
 print("\x1f".join([board, key, status, ended_by, batch_id, at,
                    json.dumps(prompts if isinstance(prompts, list) else [])]))
 PY
-  ) || { rm -f -- "$tmp"; die "the hook payload is not a valid feedback object"; }
+  ) || { rm -f -- "$tmp"; payload_fallback "$payload" \
+        "the hook payload is not a valid feedback object"; return $?; }
   rm -f -- "$tmp"
 
   IFS=$'\x1f' read -r board key status ended_by batch_id at prompts <<<"$parsed"
@@ -225,14 +279,28 @@ PY
   else
     statedir="${LAVISH_AXI_STATE_DIR:-$HOME/.lavish-axi}"
     stamp=$(store_accept_at "$statedir" "$key" "$at")
-    [ -n "$stamp" ] || die "no transcript accept stamp for session $key in $statedir/state.json"
-    request_id="lavish:$key:$stamp"
-    at="$stamp"
+    if [ -n "$stamp" ]; then
+      request_id="lavish:$key:$stamp"
+      at="$stamp"
+    else
+      payload_fallback "$payload" \
+        "no transcript accept stamp for session $key in $statedir/state.json" \
+        "$board" "$key" "$at"
+      return $?
+    fi
   fi
 
   source_id=$(source_id_for "$board")
   body=$(build_note_body "$board" "$status" "${ended_by:-}" "$at" "$source_id" "$prompts") \
-    || die "cannot build the note body for $request_id"
+    || { payload_fallback "$payload" "cannot build the note body" \
+         "$board" "$key" "$at"; return $?; }
+  max=${FM_LAVISH_NOTE_MAX_BYTES:-65536}
+  case "$max" in *[!0-9]*|'') max=65536 ;; esac
+  if [ "${#body}" -gt "$max" ]; then
+    payload_fallback "$payload" "the note body exceeds the $max-byte bound" \
+      "$board" "$key" "$at"
+    return $?
+  fi
   file_note "$request_id" "$body"
 }
 
