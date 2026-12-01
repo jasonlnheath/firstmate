@@ -1,0 +1,12 @@
+id=1796136972-YjWtbl
+at=2026-12-01T14:56:12Z
+source=lavish
+announce_marker=1
+request_id=lavish:6ee459a00fd98f69:01fd0360-c347-41cf-8ce7-a7f350dcfa22
+--
+> good - close it out
+
+board: /tmp/fm-lavish-live.5wa6KK/board/final.html
+lavish-source: lavish-6ee459a00fd98f69
+session: ended (ended by user)
+accept-at: 2026-12-01T14:56:12.466Z

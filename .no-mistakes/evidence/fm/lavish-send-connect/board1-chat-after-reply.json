@@ -1,0 +1,34 @@
+[
+ {
+  "role": "user",
+  "kind": "message",
+  "text": "please link the rollout paragraph to the gate run before you call this done",
+  "at": "2026-12-01T14:53:23.280Z",
+  "delivered_at": "2026-12-01T14:57:11.891Z",
+  "delivered_seq": 1
+ },
+ {
+  "role": "user",
+  "kind": "annotation",
+  "text": "make this bigger",
+  "at": "2026-12-01T14:53:23.280Z",
+  "anchor": {
+   "kind": "element",
+   "label": "<h1>",
+   "excerpt": "Q1 release plan",
+   "selector": "h1"
+  },
+  "delivered_at": "2026-12-01T14:57:11.891Z",
+  "delivered_seq": 1
+ },
+ {
+  "role": "agent",
+  "text": "fm: picked up - note 1796136803-YJbS4q\n",
+  "at": "2026-12-01T14:54:03.602Z"
+ },
+ {
+  "role": "agent",
+  "text": "fm: the rollout paragraph now links the gate run - pushed as fm/lavish-send-connect\n",
+  "at": "2026-12-01T14:54:10.896Z"
+ }
+]

@@ -1,0 +1,14 @@
+id=1796136803-YJbS4q
+at=2026-12-01T14:53:23Z
+source=lavish
+announce_marker=1
+request_id=lavish:5e0451d5c11453b7:cf53ab2a-2719-43b2-90c3-dbb5f0e1e786
+--
+> please link the rollout paragraph to the gate run before you call this done
+> (note) [h1 "Q1 release plan"]
+> make this bigger
+
+board: /tmp/fm-lavish-live.5wa6KK/board/plan.html
+lavish-source: lavish-5e0451d5c11453b7
+session: feedback
+accept-at: 2026-12-01T14:53:23.280Z
