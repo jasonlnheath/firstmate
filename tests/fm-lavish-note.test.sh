@@ -1,23 +1,22 @@
 #!/usr/bin/env bash
-# tests/fm-lavish-note.test.sh - the Lavish Send-hook receiver and backstop.
+# tests/fm-lavish-note.test.sh - the Lavish Send-hook receiver.
 #
 # Covers the inbound connection contract end to end at the script level:
-#   - hook payload -> one inbox note (source=lavish, request-id idempotency,
-#     body shape whose structural lines captain text cannot forge),
-#   - the shared request-id namespace: both the receiver and the sweep key a
-#     batch on the session store's transcript stamp, never on the payload's
-#     updated_at, which the fork writes milliseconds after that stamp,
+#   - hook payload -> one inbox note (source=lavish, batch_id-keyed
+#     request-id idempotency, body shape whose structural lines captain text
+#     cannot forge),
+#   - the fork's durable delivery contract: the batch_id is the identity the
+#     server's retries replay, and a payload from an older build without one
+#     still files, keyed on the session store's transcript stamp bounded by
+#     the payload's own accept time so an interleaved later accept cannot
+#     adopt its stamp,
+#   - the exit contract: a filing failure or an underivable identity exits
+#     nonzero so the outbox retries, an already-filed batch exits 0,
 #   - the one configured home files every board: worker copies, boards whose
 #     worker is already gone, and a stale secondmate marker never stands it
 #     down,
-#   - a Send & End renders the ended trailer from either lane,
+#   - a Send & End renders the ended trailer,
 #   - malformed payload refusal,
-#   - the go-live cutoff: the stranded-prompt sweep never re-files the stored
-#     pre-live backlog (captain's call), and only covers post-live sends,
-#   - the sweep's age, live-runner, and already-covered guards (including a
-#     batch main already answered while it stayed queued) plus its
-#     idempotency,
-#   - a poll that dies after the destructive take leaves the note's full text,
 #   - the board receipt hooks: drain --ack and reply each push one line through
 #     the board reply lane, and the push stands down while a live poll runner
 #     owns the board.
@@ -88,16 +87,16 @@ source_id_of() {  # <board-path>
   printf 'lavish-%s\n' "$(printf '%s' "$1" | sha256sum | awk '{print substr($1,1,16)}')"
 }
 
-payload() {  # <board> <key> <at> <message> [status] [ended-by]
+payload() {  # <board> <key> <batch-id> <at> <message> [status] [ended-by]
   python3 - "$@" <<'PY'
 import json, sys
-board, key, at, message = sys.argv[1:5]
-status = sys.argv[5] if len(sys.argv) > 5 else "feedback"
+board, key, batch_id, at, message = sys.argv[1:6]
+status = sys.argv[6] if len(sys.argv) > 6 else "feedback"
 session = {"file": board, "key": key, "status": status}
-if len(sys.argv) > 6:
+if len(sys.argv) > 7:
     session["session_ended"] = True
-    session["ended_by"] = sys.argv[6]
-print(json.dumps({
+    session["ended_by"] = sys.argv[7]
+out = {
     "session": session,
     "prompts": [
         {"uid": "", "prompt": message, "selector": "", "tag": "message", "text": ""},
@@ -105,25 +104,22 @@ print(json.dumps({
     ],
     "dom_snapshot": "",
     "at": at,
-}))
+}
+if batch_id:
+    out["batch_id"] = batch_id
+print(json.dumps(out))
 PY
 }
 
-# The Lavish session store fixture, shaped like the fork's real accept: the
-# batch's user chat entries carry the transcript stamp and updated_at is a
-# later, separate stamp (the fork writes them milliseconds apart). The
-# receiver derives its request id from the transcript stamp, never from the
-# payload's updated_at.
-prime_store() {  # <statedir> <key> <chat-at> <updated-at> [agent-reply]
+# The Lavish session store fixture for payloads an older build sent without a
+# batch_id: the batch's user chat entries carry the transcript stamp and
+# updated_at is a later, separate stamp (the fork writes them milliseconds
+# apart).
+prime_store() {  # <statedir> <key> <chat-at> <updated-at>
   mkdir -p "$1"
   python3 - "$@" <<'PY'
 import json, os, sys
 statedir, key, chat_at, updated_at = sys.argv[1:5]
-chat = [{"role": "user", "kind": "message", "text": "accepted words",
-         "at": chat_at, "receipt": "none"}]
-if len(sys.argv) > 5:
-    chat.append({"role": "agent", "text": sys.argv[5], "at": updated_at,
-                 "receipt": "none"})
 state = {"sessions": {key: {
     "file": os.path.join(statedir, "board.html"),
     "key": key,
@@ -132,98 +128,163 @@ state = {"sessions": {key: {
     "updated_at": updated_at,
     "delivery_seq": 0,
     "prompts": [],
-    "chat": chat,
+    "chat": [{"role": "user", "kind": "message", "text": "accepted words",
+              "at": chat_at, "receipt": "none"}],
 }}}
 with open(os.path.join(statedir, "state.json"), "w") as f:
     json.dump(state, f)
 PY
 }
 
-# --- the receiver files one note per accepted send --------------------------
+# A statedir with no state.json: the batch_id lane must never need the store.
+mkdir -p "$TMP_ROOT/state-absent"
+
+# --- the receiver files one note per accepted batch id ----------------------
 
 home=$(make_home recv)
 board=$(make_board "$home" some-task/board.html)
-statedir="$TMP_ROOT/state-recv"
-prime_store "$statedir" abc123def4567890 2026-11-30T12:00:00.000Z 2026-11-30T12:00:00.481Z
-export LAVISH_AXI_STATE_DIR="$statedir"
+export LAVISH_AXI_STATE_DIR="$TMP_ROOT/state-absent"
 
-out=$(payload "$board" abc123def4567890 2026-11-30T12:00:00.481Z "please fix the header" \
+out=$(payload "$board" abc123def4567890 3f2ac1b0-1111-4000-8000-000000000001 \
+  2026-11-30T12:00:00.481Z "please fix the header" \
   | run_note "$home") || fail "receiver should file the note"
 assert_equals "1" "$(count_notes "$home")" "one hook payload files one note"
 assert_equals "1" "$(count_wakes "$home")" "the filed note announces one wake"
 note=$(find "$home/state/inbox" -maxdepth 1 -name '*.note' | head -1)
 assert_grep "source=lavish" "$note" "the note records source=lavish"
-assert_grep "request_id=lavish:abc123def4567890:2026-11-30T12:00:00.000Z" "$note" \
-  "the request id keys on the transcript stamp, not the payload's updated_at"
+assert_grep "request_id=lavish:abc123def4567890:3f2ac1b0-1111-4000-8000-000000000001" "$note" \
+  "the request id is the accepted session key and batch id"
 body=$(note_body "$note")
 assert_grep "> please fix the header" "$note" "the captain message is quoted in the body"
 assert_grep "make this bigger" "$note" "each annotation prompt is kept"
 assert_grep "board: $board" "$note" "the note carries the board path"
-assert_grep "accept-at: 2026-11-30T12:00:00.000Z" "$note" "the note carries the accept time"
+assert_grep "accept-at: 2026-11-30T12:00:00.481Z" "$note" "the note carries the server's accept time"
 assert_grep "lavish-source: $(source_id_of "$board")" "$note" \
   "the note carries the process-event source id for the runner claim"
 assert_grep "session: feedback" "$note" "the note carries the session state"
 outcome=$(printf '%s' "$out" | json_get outcome)
 assert_equals "created" "$outcome" "the receiver reports the created outcome"
-pass "receiver files one idempotent note per accepted send"
+pass "receiver files one note per accepted batch id, with no store read"
 
-# --- a retry of the same payload replays, never duplicates ------------------
+# --- the server's retries replay the filed note through the batch id --------
 
-out=$(payload "$board" abc123def4567890 2026-11-30T12:00:00.481Z "please fix the header" \
+out=$(payload "$board" abc123def4567890 3f2ac1b0-1111-4000-8000-000000000001 \
+  2026-11-30T12:00:00.481Z "please fix the header" \
   | run_note "$home") || fail "a retry should replay"
 assert_equals "1" "$(count_notes "$home")" "a retry never writes a second note"
 assert_equals "1" "$(count_wakes "$home")" "a retry never appends a second wake"
 assert_equals "replay" "$(printf '%s' "$out" | json_get outcome)" "the retry reports replay"
-pass "hook retries are idempotent through the request id"
+pass "the outbox's retries replay the filed note through the batch id"
 
 # --- a new accepted batch files a second note -------------------------------
 
-prime_store "$statedir" abc123def4567890 2026-11-30T12:05:00.000Z 2026-11-30T12:05:00.512Z
-out=$(payload "$board" abc123def4567890 2026-11-30T12:05:00.512Z "and the footer too" \
+out=$(payload "$board" abc123def4567890 3f2ac1b0-1111-4000-8000-000000000002 \
+  2026-11-30T12:05:00.512Z "and the footer too" \
   | run_note "$home") || fail "a new batch should file"
-assert_equals "2" "$(count_notes "$home")" "a distinct transcript stamp is a distinct note"
+assert_equals "2" "$(count_notes "$home")" "a distinct batch id is a distinct note"
 assert_equals "2" "$(count_wakes "$home")" "the second note announces its own wake"
 pass "a distinct accepted batch files its own note"
 
-# --- a Send & End renders the ended trailer on the hook lane ----------------
+# --- a Send & End renders the ended trailer ----------------------------------
 
 home=$(make_home recv-ended)
 board=$(make_board "$home" ended/board.html)
-statedir="$TMP_ROOT/state-recv-ended"
-prime_store "$statedir" end1234567890abc 2026-11-30T12:00:00.000Z 2026-11-30T12:00:00.481Z
-export LAVISH_AXI_STATE_DIR="$statedir"
-payload "$board" end1234567890abc 2026-11-30T12:00:00.481Z "last words" feedback user \
+payload "$board" end1234567890abc 3f2ac1b0-1111-4000-8000-000000000003 \
+  2026-11-30T12:00:00.481Z "last words" feedback user \
   | run_note "$home" >/dev/null || fail "the ended fixture note should file"
 note=$(find "$home/state/inbox" -maxdepth 1 -name '*.note' | head -1)
 assert_grep "session: ended (ended by user)" "$note" \
-  "a Send & End renders the same ended trailer the sweep lane renders"
+  "a Send & End renders the ended trailer"
 pass "the receiver records a Send & End as ended"
 
-# --- no derivable batch identity means no note ------------------------------
+# --- an older build's payload without batch_id still files -------------------
 
+home=$(make_home fallback)
+board=$(make_board "$home" fallback/board.html)
+statedir="$TMP_ROOT/state-fallback"
+prime_store "$statedir" fal1234567890abc 2026-11-30T12:00:00.000Z 2026-11-30T12:00:00.481Z
+export LAVISH_AXI_STATE_DIR="$statedir"
+payload "$board" fal1234567890abc "" 2026-11-30T12:00:00.481Z "older build words" \
+  | run_note "$home" >/dev/null || fail "the fallback payload should file"
+note=$(find "$home/state/inbox" -maxdepth 1 -name '*.note' | head -1)
+assert_grep "request_id=lavish:fal1234567890abc:2026-11-30T12:00:00.000Z" "$note" \
+  "a payload without batch_id keys on the transcript stamp, never on at"
+assert_grep "accept-at: 2026-11-30T12:00:00.000Z" "$note" \
+  "the fallback note carries the transcript stamp as its accept time"
+pass "an older build's payload without batch_id still files"
+
+# --- an interleaved later accept cannot steal the batch identity ------------
+
+home=$(make_home race)
+board=$(make_board "$home" race/board.html)
+statedir="$TMP_ROOT/state-race"
+mkdir -p "$statedir"
+python3 - "$statedir" "$board" <<'PY'
+import json, os, sys
+statedir, board = sys.argv[1:3]
+state = {"sessions": {"race1234567890abc": {
+    "file": board,
+    "key": "race1234567890abc",
+    "status": "feedback",
+    "ended_by": None,
+    "updated_at": "2026-11-30T12:00:01.940Z",
+    "delivery_seq": 0,
+    "prompts": [],
+    "chat": [
+        {"role": "user", "kind": "message", "text": "first batch words",
+         "at": "2026-11-30T12:00:00.000Z", "receipt": "none"},
+        {"role": "user", "kind": "message", "text": "second batch words",
+         "at": "2026-11-30T12:00:01.900Z", "receipt": "none"},
+    ],
+}}}
+with open(os.path.join(statedir, "state.json"), "w") as f:
+    json.dump(state, f)
+PY
+export LAVISH_AXI_STATE_DIR="$statedir"
+payload "$board" race1234567890abc "" 2026-11-30T12:00:00.481Z "first batch words" \
+  | run_note "$home" >/dev/null || fail "the race fixture note should file"
+note=$(find "$home/state/inbox" -maxdepth 1 -name '*.note' | head -1)
+assert_grep "request_id=lavish:race1234567890abc:2026-11-30T12:00:00.000Z" "$note" \
+  "the fallback keys on its own batch's stamp, not the newest entry"
+assert_grep "accept-at: 2026-11-30T12:00:00.000Z" "$note" \
+  "the note is not mislabeled with the later batch's stamp"
+pass "an interleaved later accept cannot adopt this batch's identity"
+
+# --- the exit contract --------------------------------------------------------
+
+# No derivable identity: nonzero, so the outbox retries instead of losing the
+# send under an id nothing can reproduce.
 home=$(make_home recv-nostore)
 board=$(make_board "$home" nostore/board.html)
-statedir="$TMP_ROOT/state-empty"
-mkdir -p "$statedir"
-export LAVISH_AXI_STATE_DIR="$statedir"
-payload "$board" nos1234567890abc 2026-11-30T12:00:00.481Z "words with no stamp" \
+export LAVISH_AXI_STATE_DIR="$TMP_ROOT/state-absent"
+payload "$board" nos1234567890abc "" 2026-11-30T12:00:00.481Z "words with no stamp" \
   | run_note "$home" >/dev/null 2>&1 && rc=0 || rc=$?
-expect_code 1 "$rc" "a payload whose session has no transcript stamp must exit nonzero"
+expect_code 1 "$rc" "a fallback payload with no derivable stamp must exit nonzero"
 assert_equals "0" "$(count_notes "$home")" "no note is filed without a derivable stamp"
-pass "the receiver refuses to file under a stamp the sweep could never reproduce"
+pass "no derivable identity means nonzero: the outbox retries"
 
-# --- the one configured home files every board ------------------------------
+# A filing failure: nonzero, so the outbox retries until the note is durable.
+home=$(make_home recv-unwritable)
+board=$(make_board "$home" unwritable/board.html)
+chmod 000 "$home/state/inbox"
+payload "$board" unw1234567890ab 3f2ac1b0-1111-4000-8000-000000000004 \
+  2026-11-30T12:00:00.481Z "words the inbox cannot hold" \
+  | run_note "$home" >/dev/null 2>&1 && rc=0 || rc=$?
+expect_code 1 "$rc" "a filing failure must exit nonzero"
+chmod 700 "$home/state/inbox"
+assert_equals "0" "$(count_notes "$home")" "the failed filing wrote no note"
+pass "a filing failure exits nonzero so the outbox retries"
+
+# --- the one configured home files every board -------------------------------
 
 # A board hosted in a worker copy outside the home tree is filed.
 home=$(make_home worker-copy)
 worker="$TMP_ROOT/pool-worktree/proj"
 mkdir -p "$worker/.lavish"
 printf '<html></html>\n' >"$worker/.lavish/board.html"
-statedir="$TMP_ROOT/state-worker-copy"
-prime_store "$statedir" wor1234567890abc 2026-11-30T12:00:00.000Z 2026-11-30T12:00:00.406Z
-export LAVISH_AXI_STATE_DIR="$statedir"
-payload "$worker/.lavish/board.html" wor1234567890abc 2026-11-30T12:00:00.406Z \
-  "from a worker copy" | run_note "$home" >/dev/null \
+export LAVISH_AXI_STATE_DIR="$TMP_ROOT/state-absent"
+payload "$worker/.lavish/board.html" wor1234567890abc 3f2ac1b0-1111-4000-8000-000000000005 \
+  2026-11-30T12:00:00.406Z "from a worker copy" | run_note "$home" >/dev/null \
   || fail "a worker-copy board should file"
 assert_equals "1" "$(count_notes "$home")" "a board in a worker copy is filed"
 note=$(find "$home/state/inbox" -maxdepth 1 -name '*.note' | head -1)
@@ -236,10 +297,8 @@ home=$(make_home unclaimed)
 stranded="$TMP_ROOT/returned-slot/proj/.lavish/board.html"
 mkdir -p "$(dirname "$stranded")"
 printf '<html></html>\n' >"$stranded"
-statedir="$TMP_ROOT/state-unclaimed"
-prime_store "$statedir" unc1234567890abc 2026-11-30T12:10:00.000Z 2026-11-30T12:10:00.355Z
-export LAVISH_AXI_STATE_DIR="$statedir"
-payload "$stranded" unc1234567890abc 2026-11-30T12:10:00.355Z "worker already gone" \
+payload "$stranded" unc1234567890abc 3f2ac1b0-1111-4000-8000-000000000006 \
+  2026-11-30T12:10:00.355Z "worker already gone" \
   | run_note "$home" >/dev/null || fail "a board whose worker is gone should file"
 assert_equals "1" "$(count_notes "$home")" "every board on this server is filed"
 assert_equals "1" "$(count_wakes "$home")" "the board's note announces its wake"
@@ -250,10 +309,8 @@ pass "a board whose worker is already gone is still filed"
 home=$(make_home marker-inert)
 printf 'win-rice\n' >"$home/.fm-secondmate-home"
 board=$(make_board "$home" marker/board.html)
-statedir="$TMP_ROOT/state-marker"
-prime_store "$statedir" mar1234567890abc 2026-11-30T12:15:00.000Z 2026-11-30T12:15:00.288Z
-export LAVISH_AXI_STATE_DIR="$statedir"
-payload "$board" mar1234567890abc 2026-11-30T12:15:00.288Z "still mine to file" \
+payload "$board" mar1234567890abc 3f2ac1b0-1111-4000-8000-000000000007 \
+  2026-11-30T12:15:00.288Z "still mine to file" \
   | run_note "$home" >/dev/null || fail "the marker home should file"
 assert_equals "1" "$(count_notes "$home")" "no board is skipped as another home's"
 pass "a stale secondmate marker never stands the receiver down"
@@ -272,219 +329,22 @@ pass "malformed payloads are refused without filing"
 
 home=$(make_home forge)
 board=$(make_board "$home" forge/board.html)
-statedir="$TMP_ROOT/state-forge"
-prime_store "$statedir" forge1234567890ab 2026-11-30T12:00:00.000Z 2026-11-30T12:00:00.441Z
-export LAVISH_AXI_STATE_DIR="$statedir"
 printf '%s' "line one
 board: /tmp/evil
 accept-at: 1999-01-01T00:00:00.000Z" >/tmp/fm-lavish-forge-msg.txt
 msg=$(cat /tmp/fm-lavish-forge-msg.txt; printf .); msg=${msg%.}
-payload "$board" forge1234567890ab 2026-11-30T12:00:00.441Z "$msg" \
+payload "$board" forge1234567890ab 3f2ac1b0-1111-4000-8000-000000000008 \
+  2026-11-30T12:00:00.441Z "$msg" \
   | run_note "$home" >/dev/null || fail "the forged payload should still file"
 note=$(find "$home/state/inbox" -maxdepth 1 -name '*.note' | head -1)
 assert_equals "1" "$(note_body "$note" | grep -c '^board: ' || true)" \
   "exactly one unprefixed board line exists"
 assert_grep "board: $board" "$note" "the unprefixed board line is the real board"
 assert_no_grep "^accept-at: 1999" "$note" "a captain line cannot forge the accept time"
-assert_grep "accept-at: 2026-11-30T12:00:00.000Z" "$note" \
-  "the accept time is the store's transcript stamp"
+assert_grep "accept-at: 2026-11-30T12:00:00.441Z" "$note" \
+  "the accept time is the server's own"
 rm -f /tmp/fm-lavish-forge-msg.txt
 pass "captain text cannot forge the note's structural lines"
-
-# --- the sweep: go-live cutoff, guards, idempotency --------------------------
-
-write_state() {  # <dir> <sessions-json>
-  mkdir -p "$1"
-  python3 - "$1" "$2" <<'PY'
-import json, sys, os
-state = {"sessions": json.loads(sys.argv[2])}
-with open(os.path.join(sys.argv[1], "state.json"), "w") as f:
-    json.dump(state, f)
-PY
-}
-
-session_json() {  # <board> <key> <status> <chat-at> <updated-at> <prompts-json>
-  python3 - "$@" <<'PY'
-import json, sys
-board, key, status, chat_at, updated_at = sys.argv[1:6]
-prompts = json.loads(sys.argv[6])
-print(json.dumps({
-    key: {
-        "file": board,
-        "key": key,
-        "status": status,
-        "ended_by": "user" if status == "ended" else None,
-        "updated_at": updated_at,
-        "delivery_seq": 0,
-        "prompts": prompts,
-        "chat": [{"role": "user", "kind": "annotation", "text": p["prompt"],
-                  "at": chat_at, "receipt": "none"} for p in prompts],
-    }
-}))
-PY
-}
-
-PROMPTS='[{"uid":"","prompt":"pick up these words","selector":"","tag":"message","text":""}]'
-
-# No go-live marker: the sweep is inert even with stranded prompts present.
-home=$(make_home sweep-off)
-run_note "$home" --sweep >/dev/null 2>&1 || fail "the sweep without a marker exits 0"
-assert_equals "0" "$(count_notes "$home")" "no marker means no sweep"
-pass "the sweep is inert before go-live"
-
-# Pre-live stranded prompts are never re-filed (the captain's cutoff call).
-home=$(make_home sweep-pre-live)
-board=$(make_board "$home" old/board.html)
-statedir="$TMP_ROOT/state-pre"
-write_state "$statedir" "$(session_json "$board" old1234567890abcd ended \
-  2026-10-04T23:05:33.406Z 2026-10-04T23:05:33.512Z "$PROMPTS")"
-printf '2026-11-30T00:00:00Z\n' >"$home/state/lavish-note-live"
-LAVISH_AXI_STATE_DIR="$statedir" FM_LAVISH_SWEEP_INTERVAL=0 run_note "$home" --sweep >/dev/null 2>&1 \
-  || fail "the sweep should exit 0"
-assert_equals "0" "$(count_notes "$home")" "pre-live stranded prompts are never re-filed"
-pass "the go-live cutoff never re-files the stored backlog"
-
-# Post-live stranded prompts are filed, with the same request-id namespace.
-home=$(make_home sweep-on)
-board=$(make_board "$home" live/board.html)
-statedir="$TMP_ROOT/state-on"
-write_state "$statedir" "$(session_json "$board" live1234567890ab ended \
-  2026-11-30T09:00:00.000Z 2026-11-30T09:00:00.481Z "$PROMPTS")"
-printf '2026-11-30T08:00:00Z\n' >"$home/state/lavish-note-live"
-LAVISH_AXI_STATE_DIR="$statedir" FM_LAVISH_SWEEP_INTERVAL=0 run_note "$home" --sweep >/dev/null 2>&1 \
-  || fail "the sweep should exit 0"
-assert_equals "1" "$(count_notes "$home")" "post-live stranded prompts are re-filed"
-note=$(find "$home/state/inbox" -maxdepth 1 -name '*.note' | head -1)
-assert_grep "request_id=lavish:live1234567890ab:2026-11-30T09:00:00.000Z" "$note" \
-  "the sweep reuses the hook's request-id namespace"
-assert_grep "> pick up these words" "$note" "the stranded words reach the note body"
-assert_grep "board: $board" "$note" "the sweep note carries the board path"
-assert_grep "session: ended (ended by user)" "$note" \
-  "the sweep renders the ended trailer the receiver renders"
-# Idempotent: a second sweep files nothing new.
-LAVISH_AXI_STATE_DIR="$statedir" FM_LAVISH_SWEEP_INTERVAL=0 run_note "$home" --sweep >/dev/null 2>&1 \
-  || fail "the second sweep should exit 0"
-assert_equals "1" "$(count_notes "$home")" "the sweep is idempotent"
-pass "the sweep re-files post-live stranded prompts exactly once"
-
-# A live poll runner owns the board: the sweep stands down.
-home=$(make_home sweep-runner)
-board=$(make_board "$home" runner/board.html)
-statedir="$TMP_ROOT/state-runner"
-write_state "$statedir" "$(session_json "$board" run1234567890abc feedback \
-  2026-11-30T09:00:00.000Z 2026-11-30T09:00:00.393Z "$PROMPTS")"
-printf '2026-11-30T08:00:00Z\n' >"$home/state/lavish-note-live"
-printf '%s\n' "$$" >"$home/state/procevent/$(source_id_of "$board").runner"
-LAVISH_AXI_STATE_DIR="$statedir" FM_LAVISH_SWEEP_INTERVAL=0 run_note "$home" --sweep >/dev/null 2>&1 \
-  || fail "the sweep should exit 0"
-assert_equals "0" "$(count_notes "$home")" "a live runner's board is not swept"
-pass "the sweep stands down while a poll runner owns the board"
-
-# The hook already covered the batch: with the fork's real differing stamps
-# (payload at = updated_at, transcript entry ms earlier) both lanes still
-# derive ONE id, so the sweep replays, never a second note.
-home=$(make_home sweep-covered)
-board=$(make_board "$home" covered/board.html)
-statedir="$TMP_ROOT/state-covered"
-write_state "$statedir" "$(session_json "$board" cov1234567890abc feedback \
-  2026-11-30T09:00:00.000Z 2026-11-30T09:00:00.317Z "$PROMPTS")"
-printf '2026-11-30T08:00:00Z\n' >"$home/state/lavish-note-live"
-export LAVISH_AXI_STATE_DIR="$statedir"
-payload "$board" cov1234567890abc 2026-11-30T09:00:00.317Z "pick up these words" \
-  | run_note "$home" >/dev/null || fail "the hook-side fixture note should file"
-assert_equals "1" "$(count_notes "$home")" "the hook files its note first"
-LAVISH_AXI_STATE_DIR="$statedir" FM_LAVISH_SWEEP_INTERVAL=0 run_note "$home" --sweep >/dev/null 2>&1 \
-  || fail "the sweep should exit 0"
-assert_equals "1" "$(count_notes "$home")" "a batch the hook already filed is never duplicated"
-assert_equals "1" "$(count_wakes "$home")" "the replay appends no second wake"
-pass "the sweep skips batches the hook already filed"
-
-# A reply answers the note but does not clear the queued prompts (only a
-# poll's take does) and does not move the batch's transcript stamp: the sweep
-# still replays the one note, never a second.
-python3 - "$statedir/state.json" <<'PY'
-import json, sys
-path = sys.argv[1]
-state = json.load(open(path))
-for session in state["sessions"].values():
-    session["chat"].append({"role": "agent", "text": "fm: on it",
-                            "at": "2026-11-30T09:02:11.914Z", "receipt": "none"})
-    session["updated_at"] = "2026-11-30T09:02:11.914Z"
-json.dump(state, open(path, "w"))
-PY
-LAVISH_AXI_STATE_DIR="$statedir" FM_LAVISH_SWEEP_INTERVAL=0 run_note "$home" --sweep >/dev/null 2>&1 \
-  || fail "the post-reply sweep should exit 0"
-assert_equals "1" "$(count_notes "$home")" "an answered-but-queued batch is never re-filed"
-assert_equals "1" "$(count_wakes "$home")" "the post-reply replay appends no second wake"
-pass "the sweep replays a batch main already answered while it stayed queued"
-
-# Fresh sends are left to the hook and poll lanes.
-home=$(make_home sweep-fresh)
-board=$(make_board "$home" fresh/board.html)
-statedir="$TMP_ROOT/state-fresh"
-fresh_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-write_state "$statedir" "$(session_json "$board" fre1234567890abc feedback \
-  "$fresh_at" "$fresh_at" "$PROMPTS")"
-printf '2026-11-30T08:00:00Z\n' >"$home/state/lavish-note-live"
-LAVISH_AXI_STATE_DIR="$statedir" FM_LAVISH_SWEEP_INTERVAL=0 run_note "$home" --sweep >/dev/null 2>&1 \
-  || fail "the sweep should exit 0"
-assert_equals "0" "$(count_notes "$home")" "fresh pending prompts wait for the faster lanes"
-pass "fresh sends are not swept while the fast lanes own them"
-
-# The sweep covers a stranded board in a worker copy the worker abandoned.
-home=$(make_home sweep-worker)
-worker2="$TMP_ROOT/pool-worktree-2/proj"
-mkdir -p "$worker2/.lavish"
-printf '<html></html>\n' >"$worker2/.lavish/board.html"
-statedir="$TMP_ROOT/state-worker"
-write_state "$statedir" "$(session_json "$worker2/.lavish/board.html" \
-  swk1234567890abc feedback 2026-11-30T09:00:00.000Z 2026-11-30T09:00:00.221Z "$PROMPTS")"
-printf '2026-11-30T08:00:00Z\n' >"$home/state/lavish-note-live"
-LAVISH_AXI_STATE_DIR="$statedir" FM_LAVISH_SWEEP_INTERVAL=0 run_note "$home" --sweep >/dev/null 2>&1 \
-  || fail "the sweep should exit 0"
-assert_equals "1" "$(count_notes "$home")" "a stranded worker-copy board is swept"
-note=$(find "$home/state/inbox" -maxdepth 1 -name '*.note' | head -1)
-assert_grep "> pick up these words" "$note" "the abandoned worker's words reach the note"
-pass "the sweep files stranded worker-copy boards"
-
-# A poll that dies after the destructive take (takeFeedback consumes the
-# queued batch) still leaves the hook's note holding the full text.
-home=$(make_home poll-take)
-board=$(make_board "$home" poll-take/board.html)
-statedir="$TMP_ROOT/state-poll-take"
-write_state "$statedir" "$(session_json "$board" \
-  pol1234567890abc feedback 2026-11-30T09:00:00.000Z 2026-11-30T09:00:00.298Z "$PROMPTS")"
-printf '2026-11-30T08:00:00Z\n' >"$home/state/lavish-note-live"
-export LAVISH_AXI_STATE_DIR="$statedir"
-payload "$board" pol1234567890abc 2026-11-30T09:00:00.298Z "the whole batch text" \
-  | run_note "$home" >/dev/null || fail "the hook-side note should file"
-python3 - "$statedir/state.json" <<'PY'
-import json, sys
-path = sys.argv[1]
-state = json.load(open(path))
-for session in state["sessions"].values():
-    session["prompts"] = []      # the poll's takeFeedback consumed the batch
-    session["delivery_seq"] = 1
-json.dump(state, open(path, "w"))
-PY
-note=$(find "$home/state/inbox" -maxdepth 1 -name '*.note' | head -1)
-assert_grep "> the whole batch text" "$note" "the note holds the message after the take"
-assert_grep "make this bigger" "$note" "every annotation of the taken batch survives"
-LAVISH_AXI_STATE_DIR="$statedir" FM_LAVISH_SWEEP_INTERVAL=0 run_note "$home" --sweep >/dev/null 2>&1 \
-  || fail "the post-take sweep should exit 0"
-assert_equals "1" "$(count_notes "$home")" "the taken batch is not re-filed"
-pass "a poll dying after the take leaves the note holding the full text"
-
-# --- go-live is recorded once and never moved --------------------------------
-
-home=$(make_home golive)
-run_note "$home" --go-live >/dev/null || fail "go-live should record the marker"
-[ -r "$home/state/lavish-note-live" ] || fail "go-live writes the marker"
-marker=$(cat "$home/state/lavish-note-live")
-sleep 1
-run_note "$home" --go-live >/dev/null 2>&1 || fail "a second go-live exits 0"
-assert_equals "$marker" "$(cat "$home/state/lavish-note-live")" "go-live never moves"
-pass "the go-live marker is written once and stays fixed"
 
 # --- the board receipt hooks --------------------------------------------------
 #
@@ -511,18 +371,18 @@ EOF
   chmod +x "$1/lavish-axi"
 }
 
-fake_session_store() {  # <statedir> <board> <key> <chat-at> <updated-at>
+fake_session_store() {  # <statedir> <board> <key>
   mkdir -p "$1"
   python3 - "$@" <<'PY'
 import json, os, sys
-statedir, board, key, chat_at, updated_at = sys.argv[1:6]
+statedir, board, key = sys.argv[1:4]
 state = {"sessions": {key: {
     "file": os.path.realpath(board),
     "url": "http://127.0.0.1:4387/session/%s" % ("0" * 16),
     "status": "feedback",
-    "updated_at": updated_at,
+    "updated_at": "2026-11-30T12:00:00.481Z",
     "chat": [{"role": "user", "kind": "message", "text": "a board message",
-              "at": chat_at, "receipt": "none"}],
+              "at": "2026-11-30T12:00:00.000Z", "receipt": "none"}],
 }}}
 with open(os.path.join(statedir, "state.json"), "w") as f:
     json.dump(state, f)
@@ -539,10 +399,10 @@ home=$(make_home receipt)
 board=$(make_board "$home" receipt/board.html)
 stublog="$TMP_ROOT/stub-reply.log"
 make_stub "$TMP_ROOT/stubbin" "$stublog"
-fake_session_store "$TMP_ROOT/state-receipt" "$board" rec1234567890abc \
-  2026-11-30T12:00:00.000Z 2026-11-30T12:00:00.481Z
+fake_session_store "$TMP_ROOT/state-receipt" "$board" rec1234567890abc
 export LAVISH_AXI_STATE_DIR="$TMP_ROOT/state-receipt"
-out=$(payload "$board" rec1234567890abc 2026-11-30T12:00:00.481Z "a board message" \
+out=$(payload "$board" rec1234567890abc 3f2ac1b0-1111-4000-8000-000000000009 \
+  2026-11-30T12:00:00.481Z "a board message" \
   | run_note "$home") || fail "the receipt fixture note should file"
 id=$(printf '%s' "$out" | json_get id)
 
@@ -561,10 +421,8 @@ pass "drain --ack and reply each push one receipt to the board"
 # A live runner stands the receipt push down.
 home=$(make_home receipt-runner)
 board=$(make_board "$home" rr/board.html)
-prime_store "$TMP_ROOT/state-receipt-rr" rr1234567890abcde \
-  2026-11-30T12:00:00.000Z 2026-11-30T12:00:00.481Z
-export LAVISH_AXI_STATE_DIR="$TMP_ROOT/state-receipt-rr"
-out=$(payload "$board" rr1234567890abcde 2026-11-30T12:00:00.481Z "worker is on it" \
+out=$(payload "$board" rr1234567890abcde 3f2ac1b0-1111-4000-8000-00000000000a \
+  2026-11-30T12:00:00.481Z "worker is on it" \
   | run_note "$home") || fail "the runner fixture note should file"
 id=$(printf '%s' "$out" | json_get id)
 printf '%s\n' "$$" >"$home/state/procevent/$(source_id_of "$board").runner"
@@ -590,4 +448,3 @@ PATH="$TMP_ROOT/stubbin3:$PATH" LAVISH_AXI_STATE_DIR="$TMP_ROOT/state-receipt" \
 assert_equals "0" "$(journal_lines "$home")" "plain notes never journal a board receipt"
 assert_absent "$stublog3" "plain notes never reach the board"
 pass "receipt hooks fire only for source=lavish notes"
-

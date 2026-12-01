@@ -1,70 +1,49 @@
 #!/usr/bin/env bash
-# fm-lavish-note.sh - the Lavish board Send-hook receiver and backstop.
+# fm-lavish-note.sh - the Lavish board Send-hook receiver.
 #
 # The inbound half of the Lavish connection: a board Send reaches firstmate as
 # a durable inbox note instead of depending on a live long-poll listener.
 #
 # Usage:
 #   fm-lavish-note.sh              (read one hook payload JSON from stdin)
-#   fm-lavish-note.sh --go-live    (record the connection's go-live cutoff)
-#   fm-lavish-note.sh --sweep      (backstop: re-file stranded pending prompts)
 #   fm-lavish-note.sh help
 #
-# receiver  The Lavish server (fork 0.1.97+, `--feedback-cmd` / `LAVISH_AXI_FEEDBACK_CMD`)
-#           pushes one JSON payload per accepted Send: `session` (file, key,
+# receiver  The Lavish server (fork with durable feedback delivery,
+#           `--feedback-cmd` / `LAVISH_AXI_FEEDBACK_CMD`) records every
+#           accepted Send in its on-disk feedback outbox under a stable
+#           `batch_id` before it answers the send, then hands this receiver
+#           one JSON payload per batch - `batch_id`, `session` (file, key,
 #           status, session_ended/ended_by when the send ended the session),
 #           `prompts` (the exact batch a poll would hand the agent), and `at`
-#           (the server's updated_at, stamped milliseconds after the batch's
-#           transcript entry). The receiver files ONE note through
-#           bin/fm-inbox.sh with `--request-id lavish:<key>:<at>` and
-#           `--source lavish`. The id's <at> is not the payload's field: it is
-#           the batch's accept stamp read from the session store's transcript
-#           (the newest user chat entry for the key, in the server's
-#           LAVISH_AXI_STATE_DIR/state.json, which the hook child inherits),
-#           because that transcript stamp is the one value this lane and the
-#           sweep lane can both derive for the same batch - keying one lane on
-#           updated_at and the other on the transcript stamp files the same
-#           batch twice. The id is stable per accepted batch, so the server's
-#           one hook retry and any later re-file replay the original note
-#           instead of duplicating it, and a reservation orphaned by a crash
-#           is recovered by the same replay. A Send that ended the session is
-#           recorded as `ended` whatever the payload's status line says.
-#           Captain text is `> `-prefixed in the body and structural lines
-#           (board, source id, session, accept-at) are unprefixed trailers,
-#           so board text cannot forge them. FM_HOME must be set (the server
-#           passes it with `--feedback-hook-env`). The one configured home
-#           files every board whose path resolves - worker copies, returned
-#           slots, anywhere on this computer's Lavish server - and nothing is
-#           skipped as another home's, so a send is never dropped for lack of
-#           an owner (second mates run on other computers against their own
-#           Lavish stores, outside this connection). Exit 0 when the note is
-#           filed or replayed and when the board path does not resolve;
-#           nonzero otherwise so the server logs the failed hook.
-#
-# go-live   Writes state/lavish-note-live once with the current UTC time and
-#           never moves it. The cutoff bounds the backstop: prompts accepted
-#           before this moment are the stored pre-connection backlog, which
-#           the captain ruled must not be checked, surfaced, or acted on, so
-#           the sweep never re-files them.
-#
-# sweep     The backstop for a failed hook: prompts accepted by the server
-#           stay queued in its session store, so the sweep re-reads that store
-#           read-only and files a note for any batch no lane ever delivered.
-#           Guards, in order: the go-live marker must exist; the batch's
-#           accept stamp (the newest user chat entry, the same transcript
-#           value the receiver keys its request id on, with updated_at only as
-#           the fallback when the transcript holds no stamped user entry) must
-#           be at or after go-live (the backlog cutoff), older than the
-#           fresh-send age bound (FM_LAVISH_SWEEP_AGE seconds, default 600, so
-#           the hook and the poll lanes own fresh sends), and not owned by a
-#           live poll runner (state/procevent/<id>.runner with a live pid).
-#           The sweep files with the SAME request id the hook used, so
-#           whichever lane files first wins, the other replays, and nothing is
-#           duplicated. It never polls a session and never writes the Lavish
-#           state. Rate-limited by state/.lavish-note-sweep
-#           (FM_LAVISH_SWEEP_INTERVAL seconds, default 60; 0 disables the
-#           limit) so the watcher cycle can call it cheaply. Exit 0 always; a
-#           filing failure is logged to stderr and retried next sweep.
+#           (the server's accept time) - retrying until the receiver exits 0,
+#           across server restarts. The receiver files ONE note through
+#           bin/fm-inbox.sh with `--request-id lavish:<key>:<batch_id>` and
+#           `--source lavish`: the batch id never changes for the life of a
+#           batch, so every retry replays the original note instead of
+#           duplicating it, and a reservation orphaned by a crash is recovered
+#           by the same replay. Coverage needs the serving Lavish to be that
+#           fork build: a payload with no `batch_id` (an older build) still
+#           files, keyed instead on the batch's transcript stamp read from the
+#           session store (the newest user chat entry for the key at or before
+#           the payload's `at`, in the server's LAVISH_AXI_STATE_DIR/
+#           state.json, which the hook child inherits) - never on `at` itself,
+#           which the fork stamps after this batch's transcript entry and
+#           after any later batch's, so an interleaved accept cannot adopt a
+#           later batch's stamp as this batch's identity. A Send that ended
+#           the session is recorded as `ended` whatever the payload's status
+#           line says. Captain text is `> `-prefixed in the body and
+#           structural lines (board, source id, session, accept-at) are
+#           unprefixed trailers, so board text cannot forge them. FM_HOME must
+#           be set (the server passes it with `--feedback-hook-env`). The one
+#           configured home files every board whose path resolves - worker
+#           copies, returned slots, anywhere on this computer's Lavish server
+#           - and nothing is skipped as another home's, so a send is never
+#           dropped for lack of an owner (second mates run on other computers
+#           against their own Lavish stores, outside this connection). Exit 0
+#           when the note is filed or replayed (an already-filed batch) and
+#           when the board path does not resolve, the one deliberate
+#           non-claim; nonzero on any other failure so the outbox keeps
+#           retrying until the captain's words are durable.
 #
 # The poll lane is untouched: the batch stays queued for `lavish-axi poll`
 # exactly as before, the runner's high-fidelity delivery and agent replies
@@ -76,33 +55,20 @@ FM_ROOT="${FM_ROOT_OVERRIDE:-$(cd "$SCRIPT_DIR/.." && pwd)}"
 STATE="${FM_STATE_OVERRIDE:-${FM_HOME:-$FM_ROOT}/state}"
 
 die() { printf 'error: %s\n' "$1" >&2; exit 1; }
-usage() { sed -n '2,/^set -u$/p' "${BASH_SOURCE[0]}" | sed '$d; s/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,/^set -u$/p' "${BASH_SOURCE[0]}" | sed '$d; s/^# \{0,1}//'; exit 2; }
 
 need_python() {
   command -v python3 >/dev/null 2>&1 || die "python3 is required"
-}
-
-positive_int_env() {  # <name> <default>
-  local value=${!1:-}
-  if [ -z "$value" ]; then
-    printf '%s\n' "$2"
-    return 0
-  fi
-  case "$value" in
-    *[!0-9]*) die "$1 must be whole seconds: $value" ;;
-  esac
-  printf '%s\n' "$value"
 }
 
 realpath_of() {
   perl -MCwd=realpath -e '$p = realpath($ARGV[0]); defined($p) or exit 1; print "$p\n"' "$1" 2>/dev/null
 }
 
-# --- shared note-body builder -----------------------------------------------
+# --- note-body builder ---------------------------------------------------------
 #
-# Both lanes build the same body so a hook note and a sweep note have the same
-# shape. <prompts-json> is the batch exactly as the agent-facing queue carries
-# it. Every captain line is `> `-prefixed; the structural trailer is unprefixed
+# <prompts-json> is the batch exactly as the agent-facing queue carries it.
+# Every captain line is `> `-prefixed; the structural trailer is unprefixed
 # and therefore unforgeable by board text.
 build_note_body() {  # <board> <status> <ended-by> <at> <source-id> <prompts-json>
   need_python
@@ -180,15 +146,13 @@ source_id_for() {  # <board> -> id or empty
   case "$id" in lavish-[0-9a-f]*) printf '%s\n' "$id" ;; esac
 }
 
-# --- receiver ----------------------------------------------------------------
-
-# The batch's accept stamp from the server's own session store: the newest
-# user chat entry for the key. The sweep derives the same value, so the two
-# lanes share one request-id namespace; the payload's `at` (updated_at) is
-# stamped milliseconds after this entry and is never used as identity.
-store_accept_at() {  # <statedir> <key> -> stamp or empty
+# The batch's accept stamp from the server's own session store, for a payload
+# an older build sent without a batch_id: the newest user chat entry for the
+# key at or before the bound (the payload's `at`, which the fork stamps after
+# this batch's entry and before any later batch's).
+store_accept_at() {  # <statedir> <key> <bound-at> -> stamp or empty
   [ -r "$1/state.json" ] || return 0
-  python3 - "$1/state.json" "$2" <<'PY'
+  python3 - "$1/state.json" "$2" "$3" <<'PY'
 import json, sys
 try:
     sessions = (json.load(open(sys.argv[1])) or {}).get("sessions") or {}
@@ -197,19 +161,23 @@ except Exception:
 session = sessions.get(sys.argv[2])
 if not isinstance(session, dict):
     sys.exit(0)
+bound = sys.argv[3]
 at = ""
 chat = session.get("chat")
 if isinstance(chat, list):
     for entry in chat:
         if isinstance(entry, dict) and entry.get("role") == "user" \
-                and isinstance(entry.get("at"), str):
+                and isinstance(entry.get("at"), str) \
+                and (not bound or entry["at"] <= bound):
             at = entry["at"]
 print(at)
 PY
 }
 
+# --- receiver ----------------------------------------------------------------
+
 cmd_receive() {
-  local payload tmp parsed board key status ended_by at statedir prompts source_id request_id body
+  local payload tmp parsed board key status ended_by batch_id at prompts source_id request_id body statedir stamp
   [ -n "${FM_HOME:-}" ] || die "FM_HOME must be set for the Lavish hook receiver"
   STATE="${FM_STATE_OVERRIDE:-$FM_HOME/state}"
   need_python
@@ -234,161 +202,44 @@ if not isinstance(board, str) or not board or not isinstance(key, str) or not ke
 ended = bool(session.get("session_ended"))
 status = "ended" if ended else str(session.get("status") or "")
 ended_by = str(session.get("ended_by") or "") if ended else ""
-print("\x1f".join([board, key, status, ended_by]))
+batch_id = data.get("batch_id")
+batch_id = batch_id.strip() if isinstance(batch_id, str) else ""
+at = data.get("at")
+at = at.strip() if isinstance(at, str) else ""
+prompts = data.get("prompts")
+print("\x1f".join([board, key, status, ended_by, batch_id, at,
+                   json.dumps(prompts if isinstance(prompts, list) else [])]))
 PY
   ) || { rm -f -- "$tmp"; die "the hook payload is not a valid feedback object"; }
   rm -f -- "$tmp"
 
-  IFS=$'\x1f' read -r board key status ended_by <<<"$parsed"
+  IFS=$'\x1f' read -r board key status ended_by batch_id at prompts <<<"$parsed"
   board=$(realpath_of "$board") || true
   if [ -z "$board" ]; then
     printf 'fm-lavish-note: the board path does not resolve; skipping\n' >&2
     return 0
   fi
-  statedir="${LAVISH_AXI_STATE_DIR:-$HOME/.lavish-axi}"
-  at=$(store_accept_at "$statedir" "$key")
-  [ -n "$at" ] || die "no transcript accept stamp for session $key in $statedir/state.json"
 
-  prompts=$(printf '%s\n' "$payload" | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin).get("prompts") or []))' 2>/dev/null) \
-    || prompts="[]"
+  if [ -n "$batch_id" ]; then
+    request_id="lavish:$key:$batch_id"
+  else
+    statedir="${LAVISH_AXI_STATE_DIR:-$HOME/.lavish-axi}"
+    stamp=$(store_accept_at "$statedir" "$key" "$at")
+    [ -n "$stamp" ] || die "no transcript accept stamp for session $key in $statedir/state.json"
+    request_id="lavish:$key:$stamp"
+    at="$stamp"
+  fi
 
   source_id=$(source_id_for "$board")
-  request_id="lavish:$key:$at"
-  body=$(build_note_body "$board" "$status" "${ended_by:-}" "$at" "$source_id" "$prompts")
+  body=$(build_note_body "$board" "$status" "${ended_by:-}" "$at" "$source_id" "$prompts") \
+    || die "cannot build the note body for $request_id"
   file_note "$request_id" "$body"
-}
-
-# --- go-live -------------------------------------------------------------------
-
-cmd_go_live() {
-  local marker staging
-  [ -n "${FM_HOME:-}" ] || die "FM_HOME must be set to record go-live"
-  STATE="${FM_STATE_OVERRIDE:-$FM_HOME/state}"
-  marker="$STATE/lavish-note-live"
-  mkdir -p "$STATE" || die "cannot create the state directory"
-  if [ -e "$marker" ]; then
-    printf 'already-live %s\n' "$(cat "$marker" 2>/dev/null)"
-    return 0
-  fi
-  staging=$(mktemp "$STATE/.lavish-note-live.XXXXXX") || die "cannot stage the marker"
-  printf '%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >"$staging"
-  mv "$staging" "$marker"
-  printf 'live %s\n' "$(cat "$marker")"
-}
-
-# --- sweep ----------------------------------------------------------------------
-
-cmd_sweep() {
-  local statedir="${LAVISH_AXI_STATE_DIR:-$HOME/.lavish-axi}"
-  local marker beat interval age beat_age
-  [ -n "${FM_HOME:-}" ] || die "FM_HOME must be set for the sweep"
-  STATE="${FM_STATE_OVERRIDE:-$FM_HOME/state}"
-  marker="$STATE/lavish-note-live"
-  beat="$STATE/.lavish-note-sweep"
-  [ -r "$marker" ] || return 0
-
-  interval=$(positive_int_env FM_LAVISH_SWEEP_INTERVAL 60)
-  if [ -e "$beat" ]; then
-    beat_age=$(( $(date +%s) - $(stat -c %Y "$beat" 2>/dev/null || printf '0') ))
-    if [ "$beat_age" -ge 0 ] && [ "$beat_age" -lt "$interval" ]; then
-      return 0
-    fi
-  fi
-  touch "$beat" 2>/dev/null || true
-
-  [ -r "$statedir/state.json" ] || return 0
-  age=$(positive_int_env FM_LAVISH_SWEEP_AGE 600)
-
-  while IFS=$'\x1f' read -r board key status ended_by at source_id prompts; do
-    request_id="lavish:$key:$at"
-    body=$(build_note_body "$board" "$status" "$ended_by" "$at" "$source_id" "$prompts") \
-      || { printf 'fm-lavish-note: cannot build the sweep body for %s\n' "$request_id" >&2; continue; }
-    file_note "$request_id" "$body" || true
-  done < <(
-    python3 - "$statedir/state.json" "$marker" "$age" "$STATE" <<'PY'
-import json, os, sys, hashlib, time, datetime
-
-state_path, marker_path, age_s, state_dir = sys.argv[1:5]
-try:
-    live = open(marker_path).read().strip()
-    state = json.load(open(state_path))
-except Exception:
-    sys.exit(0)
-sessions = state.get("sessions") or {}
-if not isinstance(sessions, dict):
-    sys.exit(0)
-now = time.time()
-
-
-def iso_age(s):
-    try:
-        t = datetime.datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
-        return now - t
-    except Exception:
-        return None
-
-
-def runner_alive(state_dir, source_id):
-    path = os.path.join(state_dir, "procevent", source_id + ".runner")
-    try:
-        pid = int(open(path).read().strip())
-    except Exception:
-        return False
-    try:
-        os.kill(pid, 0)
-    except OSError:
-        return False
-    return True
-
-
-for key, session in sessions.items():
-    if not isinstance(session, dict):
-        continue
-    board = session.get("file")
-    if not isinstance(board, str) or not board:
-        continue
-    real = os.path.realpath(board)
-    prompts = session.get("prompts")
-    if not isinstance(prompts, list) or not prompts:
-        continue
-    status = str(session.get("status") or "")
-    ended_by = str(session.get("ended_by") or "")
-    # The batch's accept stamp, the same transcript value the receiver keys
-    # its request id on; updated_at only when no user entry carries a stamp.
-    at = ""
-    chat = session.get("chat")
-    if isinstance(chat, list):
-        for entry in chat:
-            if isinstance(entry, dict) and entry.get("role") == "user" \
-                    and isinstance(entry.get("at"), str):
-                at = entry["at"]
-    if not at and isinstance(session.get("updated_at"), str):
-        at = session["updated_at"]
-    if not at:
-        continue
-    a = iso_age(at)
-    if a is None:
-        continue
-    if at < live:
-        continue  # the stored pre-go-live backlog: never re-filed
-    if a < float(age_s):
-        continue  # fresh: the hook and poll lanes own it
-    source_id = "lavish-" + hashlib.sha256(real.encode()).hexdigest()[:16]
-    if runner_alive(state_dir, source_id):
-        continue  # a live poll runner owns this board
-    print("\x1f".join([real, str(key), status, ended_by, at, source_id,
-                       json.dumps(prompts)]))
-PY
-  )
-  return 0
 }
 
 # --- dispatch -------------------------------------------------------------------
 
 case "${1:-}" in
   "") cmd_receive "$@" ;;
-  --go-live) shift; [ "$#" -eq 0 ] || usage; cmd_go_live ;;
-  --sweep) shift; [ "$#" -eq 0 ] || usage; cmd_sweep ;;
   -h|--help|help) usage ;;
   *) usage ;;
 esac
