@@ -49,6 +49,11 @@
 # without gitignored config/tg-target, a failed push is journaled by
 # fm-tg.sh for its retry, and a push never changes this command's exit
 # status or stdout.
+# `note --source lavish` (filed by bin/fm-lavish-note.sh, the Lavish Send-hook
+# receiver) arms the board receipt hooks: `drain --ack` and `reply` push the
+# same `fm:` receipt lines onto the board's conversation through
+# `lavish-axi reply`, standing down while a live poll runner owns the board,
+# with every push journaled to state/lavish/receipt-journal.jsonl.
 # `announce` repairs the wake for an already-saved note without creating another.
 # A note already acknowledged (in handled/) gets no wake from `announce` or a
 # request-id replay; both report it as acknowledged and exit 0.
@@ -508,6 +513,72 @@ tg_receipt_push() {  # <note-id> <note-path> <key-suffix> <source-label> <line>
     || true
 }
 
+# One board receipt per inbox event for notes that came from the Lavish Send
+# hook (source=lavish, bin/fm-lavish-note.sh's lane). The push is the note
+# lane's voice on the board: it fires for any actor in any posture, it goes to
+# stderr, and it is best effort. It answers the sender's "did it arrive, was
+# it read" by posting the same receipt lines the Telegram lane pushes, onto
+# the board's conversation through `lavish-axi reply`, so any open review
+# window - including a phone over VPN - sees them. A live poll runner owns the
+# board's conversation (its Seen/Working/reply lane already answers there),
+# so the push stands down while one is alive and journals the skip. Every
+# push, skip, and failure is journaled to state/lavish/receipt-journal.jsonl
+# (bounded) for postmortems and retries; the journal never changes this
+# command's exit status or stdout.
+lavish_receipt_push() {  # <note-id> <note-path> <key-suffix> <line>
+  local id=$1 path=$2 suffix=$3 line=$4 record_source="" board="" source_id="" runner_pid=""
+  local adapter="$FM_ROOT/bin/fm-procevent-lavish.sh" staging rc=0
+  [ -x "$adapter" ] || return 0
+  [ -r "$path" ] || return 0
+  record_source=$(sed -n '/^--$/q;s/^source=//p' "$path" 2>/dev/null) || record_source=""
+  [ "$record_source" = "lavish" ] || return 0
+  board=$(read_note_body "$path" | sed -n 's/^board: //p' | head -1)
+  [ -n "$board" ] || return 0
+  source_id=$(read_note_body "$path" | sed -n 's/^lavish-source: //p' | head -1)
+  if [ -n "$source_id" ] && [ -r "$STATE/procevent/$source_id.runner" ]; then
+    runner_pid=$(tr -d ' \n\r' <"$STATE/procevent/$source_id.runner" 2>/dev/null)
+    if [ -n "$runner_pid" ] && kill -0 "$runner_pid" 2>/dev/null; then
+      lavish_receipt_journal "$id" "$suffix" skip "live runner $source_id owns the board"
+      return 0
+    fi
+  fi
+  staging=$(mktemp "${TMPDIR:-/tmp}/fm-lavish-receipt.XXXXXX") || return 0
+  printf '%s\n' "$line" >"$staging"
+  FM_HOME="$FM_HOME" "$adapter" deliver-reply poll "$board" --agent-reply-file "$staging" >&2 \
+    && rc=0 || rc=$?
+  rm -f -- "$staging"
+  if [ "$rc" -eq 0 ]; then
+    lavish_receipt_journal "$id" "$suffix" posted "$board"
+  else
+    lavish_receipt_journal "$id" "$suffix" failed "deliver-reply exit $rc: $board"
+  fi
+  return 0
+}
+
+# Append one bounded JSON line per board-receipt event. Best effort by
+# design: a journal failure never fails the push path.
+lavish_receipt_journal() {  # <note-id> <event> <result> <detail>
+  local id=$1 event=$2 result=$3 detail=$4 dir="$STATE/lavish" journal line
+  mkdir -p "$dir" 2>/dev/null || return 0
+  journal="$dir/receipt-journal.jsonl"
+  line=$(python3 - "$id" "$event" "$result" "$detail" 2>/dev/null <<'PY'
+import datetime, json, sys
+print(json.dumps({
+    "at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+    "id": sys.argv[1],
+    "event": sys.argv[2],
+    "result": sys.argv[3],
+    "detail": sys.argv[4],
+}))
+PY
+  ) || return 0
+  [ -n "$line" ] || return 0
+  printf '%s\n' "$line" >>"$journal" 2>/dev/null || return 0
+  if [ "$(wc -l <"$journal" 2>/dev/null || printf '0')" -gt 400 ]; then
+    tail -n 200 "$journal" >"$journal.tmp" 2>/dev/null && mv "$journal.tmp" "$journal" 2>/dev/null || true
+  fi
+}
+
 cmd_note() {
   local body json=0 request_id="" note_source=text
   while [ "$#" -gt 0 ]; do
@@ -685,6 +756,7 @@ cmd_reply() {
   # The answer receipt is pushed only after the reply record is durable, and
   # a push failure never fails the reply itself (the journal holds the line).
   tg_receipt_push "$id" "$path" answered inbox-reply "fm: $body"
+  lavish_receipt_push "$id" "$path" answered "fm: $body"
   if [ "$json" -eq 1 ]; then
     need_python
     python3 - "$id" "$REPLIES/$id" <<'PY'
@@ -1178,6 +1250,8 @@ cmd_drain() {
         # The picked-up receipt fires on the move itself: an already-acked
         # note was announced by its own first ack, never by this one.
         tg_receipt_push "$id" "$INBOX/handled/$id.note" pickedup inbox-ack \
+          "fm: picked up - note $id"
+        lavish_receipt_push "$id" "$INBOX/handled/$id.note" pickedup \
           "fm: picked up - note $id"
       else
         printf 'already-acked %s\n' "$id"

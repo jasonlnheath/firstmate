@@ -3833,6 +3833,12 @@ while :; do
     || compgen -G "$STATE/.rex-tint-*" >/dev/null; then
     FM_HOME=$FM_HOME FM_STATE_OVERRIDE=$STATE FM_CONFIG_OVERRIDE=$CONFIG "$SCRIPT_DIR/fm-rex-marks.sh" sync >/dev/null 2>&1 || true
   fi
+  # Lavish Send-hook backstop (bin/fm-lavish-note.sh): once the connection is
+  # live, re-file stranded board feedback as notes so a failed hook never
+  # loses an accepted send. Never a wake by itself - the filed note announces
+  # its own. Off costs one file test.
+  [ ! -e "$STATE/lavish-note-live" ] \
+    || FM_HOME=$FM_HOME FM_STATE_OVERRIDE=$STATE "$SCRIPT_DIR/fm-lavish-note.sh" --sweep >/dev/null 2>&1 || true
 
   if [ "$(age_of "$STATE/home-summary.json")" -ge "$HOME_SUMMARY_INTERVAL" ]; then
     home_summary_refresh_detached

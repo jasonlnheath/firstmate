@@ -69,6 +69,10 @@ test_branch_prompt_is_byte_stable_and_above_cache_floor() {
     *"A second mate's status log is a relay channel for its child work"*"retiring a second mate is MAIN's alone"*"Report a second mate's signal wake from the status lines that wake newly presents"*"A second mate's stale wake is a liveness event: report it even when it presents no new status lines."*) ;;
     *) fail "branch prompt lost the second-mate relay, signal-span, or stale-liveness rule" ;;
   esac
+  case "$out_a" in
+    *"A captain note's disposition is the one exception"*"A source=lavish note (a Lavish board Send) is the board's copy of his words"*"when the note's board has a live poll runner the worker owns both the action and the board's reply"*"only a source=lavish note whose board has no live runner is answered or held like any other captain note"*) ;;
+    *) fail "branch prompt lost the source=lavish note disposition rule" ;;
+  esac
   pass "branch prompt is byte-stable across homes, cwd, timezone, and time, above the cache floor"
 }
 
