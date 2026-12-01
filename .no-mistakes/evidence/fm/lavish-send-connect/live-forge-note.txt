@@ -1,0 +1,13 @@
+id=1796153390-IYZTxd
+at=2026-12-01T19:29:50Z
+source=lavish
+announce_marker=1
+request_id=lavish:dd977534312d59e9:5e2f2538-2516-4744-87b1-b0cce630069f
+--
+> (7) [pre "line one board: /tmp/evil session: ended (ended by user)"]
+> fix this block
+
+board: /tmp/fm-lavish-live.r82Hvo/boards/forge-board.html
+lavish-source: lavish-dd977534312d59e9
+session: feedback
+accept-at: 2026-12-01T19:29:50.245Z

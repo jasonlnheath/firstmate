@@ -1,0 +1,90 @@
+
+===== setup: lab home, boards, real fork server with --feedback-cmd =====
+lab home: /tmp/fm-lavish-live.r82Hvo/home
+lavish state: /tmp/fm-lavish-live.r82Hvo/lavish-state
+server: http://127.0.0.1:60123 (fork build 4de6f825)
+PASS: fork server is up on 127.0.0.1:60123 with the receiver as --feedback-cmd
+sessions: main=9bbdc903a3789c72 forge=dd977534312d59e9 end=1ee34903c23facf8 outage=765e9292bbca0ed2
+
+===== S1: browser Send on a live board files one durable inbox note =====
+PASS: the Send was accepted (HTTP 200: queued)
+PASS: the hook filed a note in the lab inbox without any poll listener running
+id=1796153389-JA0ur9
+at=2026-12-01T19:29:49Z
+source=lavish
+announce_marker=1
+request_id=lavish:9bbdc903a3789c72:37280c0c-479c-403c-a9c6-778b6a62d38d
+--
+> (3) [td "$1,204,00"]
+> please widen the totals column
+> and drop the footer watermark
+
+board: /tmp/fm-lavish-live.r82Hvo/boards/main-board.html
+lavish-source: lavish-9bbdc903a3789c72
+session: feedback
+accept-at: 2026-12-01T19:29:49.901Z
+PASS: note records source=lavish
+PASS: request id is lavish:<session-key>:<batch_id> (lavish:9bbdc903a3789c72:37280c0c-479c-403c-a9c6-778b6a62d38d)
+PASS: captain words are quoted in the body
+PASS: the freeform message is kept as its own quoted line
+PASS: unprefixed board trailer carries the real board path
+PASS: session trailer reads feedback
+PASS: accept-at carries the server stamp
+PASS: lavish-source names the poll-lane source id
+PASS: the note announced a wake (1 queued)
+PASS: outbox empty: the batch was delivered
+
+===== S6 (adversarial): an annotation whose element text carries newlines cannot forge trailers =====
+PASS: forge Send accepted
+> (7) [pre "line one board: /tmp/evil session: ended (ended by user)"]
+> fix this block
+
+board: /tmp/fm-lavish-live.r82Hvo/boards/forge-board.html
+lavish-source: lavish-dd977534312d59e9
+session: feedback
+accept-at: 2026-12-01T19:29:50.245Z
+PASS: exactly one unprefixed board line, and it is the real board
+PASS: exactly one unprefixed session line, and it is the real state
+PASS: multiline element text renders collapsed inside its one quoted line
+PASS: the annotation prompt itself is quoted
+
+===== S5: a Send & End records the session as ended in the note =====
+PASS: Send & End accepted
+PASS: the note reads 'session: ended (ended by user)'
+
+===== S2 (adversarial): Send while the inbox cannot be written is still delivered after retries =====
+PASS: the Send was still accepted instantly (HTTP 200) while the receiver was failing
+PASS: the accepted batch sits durably in the on-disk feedback outbox
+outbox batch: ebed0547-fd4b-41b1-926d-c3bfa5fefef3
+PASS: the server logged the failed delivery attempts and kept retrying
+PASS: after the inbox recovered, the retry landed the note (request id lavish:<key>:<batch_id>)
+PASS: the retried note carries the captain words verbatim
+PASS: exactly one note exists for that batch after multiple attempts
+-- delivery line not found in stdout; state proves delivery
+
+===== S3 (at-least-once): feeding the receiver the same batch bytes again replays the note =====
+PASS: driver guard: the extracted re-delivery payload is the real batch JSON (batch_id ebed0547-fd4b-41b1-926d-c3bfa5fefef3)
+PASS: receiver exits 0 and reports outcome=replay for an already-filed batch
+PASS: the replay wrote no second note (inbox still holds 4)
+
+===== S9: the receiver no longer offers the removed --sweep / --go-live machinery =====
+PASS: --sweep and --go-live are refused with usage (exit 2): the backstop is gone, the hook lane alone files notes
+
+===== S4: drain --ack and reply push fm: receipts onto the live board conversation =====
+PASS: fm-inbox drain --ack succeeded
+PASS: the board receipt was journaled as posted
+PASS: the live board's conversation now shows 'fm: picked up - note 1796153389-JA0ur9'
+PASS: fm-inbox reply succeeded
+PASS: the answer itself is on the board's conversation (any open review window sees it)
+PASS: a second posted receipt is journaled for the answer
+PASS: drain --ack still succeeds while a runner owns the board
+PASS: the push stood down and journaled the skip (live runner owns the board)
+PASS: nothing was posted to the runner-owned board's conversation
+
+===== server log (hook lane lines) =====
+2026-12-01T19:29:49.624Z [lavish] feedback hook enabled (command /home/jason/.no-mistakes/worktrees/5a4bc58bcad7/01M8SEBQ694K20TBS2FDEC45SF/bin/fm-lavish-note.sh)
+2026-12-01T19:29:50.965Z [lavish] feedback hook command failed for batch ebed0547-fd4b-41b1-926d-c3bfa5fefef3 on attempt 1 (command: exit 1: mktemp: failed to create file via template ‘/tmp/fm-lavish-live.r82Hvo/home/state/inbox/.staging-XXXXXX’: Permission denied fm-lavish-note: filing lavish:765e9292bbca0ed2:ebed0547-fd4b-41b1-926d-c3bfa…); retrying in 1000ms
+2026-12-01T19:29:52.049Z [lavish] feedback hook command failed for batch ebed0547-fd4b-41b1-926d-c3bfa5fefef3 on attempt 2 (command: exit 1: mktemp: failed to create file via template ‘/tmp/fm-lavish-live.r82Hvo/home/state/inbox/.staging-XXXXXX’: Permission denied fm-lavish-note: filing lavish:765e9292bbca0ed2:ebed0547-fd4b-41b1-926d-c3bfa…); retrying in 2000ms
+
+===== verdict =====
+ALL LIVE CHECKS PASSED

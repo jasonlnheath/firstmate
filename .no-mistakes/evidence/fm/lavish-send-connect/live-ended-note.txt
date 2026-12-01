@@ -1,0 +1,12 @@
+id=1796153390-35IznV
+at=2026-12-01T19:29:50Z
+source=lavish
+announce_marker=1
+request_id=lavish:1ee34903c23facf8:6897e762-7aae-469b-ada2-9c05e8c28dd8
+--
+> ship it as is
+
+board: /tmp/fm-lavish-live.r82Hvo/boards/end-board.html
+lavish-source: lavish-1ee34903c23facf8
+session: ended (ended by user)
+accept-at: 2026-12-01T19:29:50.565Z

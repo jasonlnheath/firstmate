@@ -1,0 +1,14 @@
+id=1796153389-JA0ur9
+at=2026-12-01T19:29:49Z
+source=lavish
+announce_marker=1
+request_id=lavish:9bbdc903a3789c72:37280c0c-479c-403c-a9c6-778b6a62d38d
+--
+> (3) [td "$1,204,00"]
+> please widen the totals column
+> and drop the footer watermark
+
+board: /tmp/fm-lavish-live.r82Hvo/boards/main-board.html
+lavish-source: lavish-9bbdc903a3789c72
+session: feedback
+accept-at: 2026-12-01T19:29:49.901Z

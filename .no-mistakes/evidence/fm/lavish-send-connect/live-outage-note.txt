@@ -1,0 +1,12 @@
+id=1796153394-H9Ct1b
+at=2026-12-01T19:29:54Z
+source=lavish
+announce_marker=1
+request_id=lavish:765e9292bbca0ed2:ebed0547-fd4b-41b1-926d-c3bfa5fefef3
+--
+> these words must survive an inbox outage
+
+board: /tmp/fm-lavish-live.r82Hvo/boards/outage-board.html
+lavish-source: lavish-765e9292bbca0ed2
+session: feedback
+accept-at: 2026-12-01T19:29:50.881Z
