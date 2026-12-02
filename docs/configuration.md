@@ -2913,7 +2913,8 @@ The two read files use different parsing rules:
 
 The outbound Telegram lane is the only path firstmate's lines take to Telegram, and it is off until `config/tg-target` exists: every push fails closed with one journaled refusal line and nothing is sent, so an unconfigured home sends nothing.
 [`bin/fm-tg.sh`](../bin/fm-tg.sh)'s header owns the lane's mechanics - serialized sends with minimum spacing, the append-only journal that keys one line per event, retry, hermes resolution, exit codes, and the privacy contract that never prints the target.
-Receipts are opt-in per note: only notes filed with `--source tg`, the path [`bin/fm-telegram-note.sh`](../bin/fm-telegram-note.sh) takes, push `fm:`-prefixed receipt lines when the note is accepted, picked up, and answered, for any actor in any posture, and a failed push never changes the filing, reply, or acknowledgement exit status.
+Receipts are opt-in per note: notes filed with `--source tg`, the path [`bin/fm-telegram-note.sh`](../bin/fm-telegram-note.sh) takes, push `fm:`-prefixed receipt lines when the note is accepted, picked up, and answered, for any actor in any posture, and a failed push never changes the filing, reply, or acknowledgement exit status.
+A `--source lavish` note, which the Lavish board Send receiver [`bin/fm-lavish-note.sh`](../bin/fm-lavish-note.sh) files, pushes the same receipt lines onto the board's conversation when it is picked up and answered; [`bin/fm-inbox.sh`](../bin/fm-inbox.sh)'s header owns that path, its live-runner stand-down, and its privacy boundary.
 The inbox subcommands keep needing no other configuration: with these two files absent the lane is simply off.
 
 | File | Holds |
@@ -2987,6 +2988,7 @@ FM_MAIL_CHECK_BUDGET=15   # seconds allowed for one standing mail poll; valid 5.
 FM_MAIL_POLL_MAX_WAKES=20   # per-poll wake cap for a mail poll; valid 1..200, keeps a flood from flooding firstmate
 FM_MAIL_TIMEOUT=20   # mail-plane IMAP/SMTP socket timeout in seconds; invalid or non-positive values become 20
 FM_TG_LOCK_WAIT=30   # seconds one Telegram-lane send waits for the send lock before it journals a lock-busy failure and exits 1 (bin/fm-tg.sh)
+FM_LAVISH_NOTE_MAX_BYTES=65536   # bound on one Lavish board-Send note body; a body over it is filed as the saved-payload fallback note instead, and invalid values use 65536 (bin/fm-lavish-note.sh)
 FM_TOOL_UPDATE_INTERVAL=900   # seconds between watched-tool probe sweeps; 0 probes on every run, other values must be 60..86400
 FM_TOOL_UPDATE_PROBE_SECS=5   # 1..30 seconds allowed for one version or git probe
 FM_TOOL_UPDATE_BUDGET_SECS=20   # 1..120 seconds allowed for a whole watched-tool sweep; cut to fit FM_CHECK_TIMEOUT, and the cut is reported

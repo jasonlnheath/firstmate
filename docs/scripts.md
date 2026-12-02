@@ -181,6 +181,7 @@ The shared no-mistakes gate lifecycle boundary is summarized in [architecture.md
 | `fm-public-followup-collect.sh` | Read and retire the typed terminal results a remote work home staged for the home that owes the public reply |
 | `fm-inbox.sh`            | The captain's out-of-band capture surface: queue a note (optionally idempotent by request id, tagged with its origin source), announce or repair its wake, record a durable primary reply, and emit bounded receipts and primary-readiness JSON |
 | `fm-telegram-note.sh`    | The safe Telegram note submit helper: file one captain note from stdin or a file with same-day replay dedupe, then push its accepted receipt through the outbound lane |
+| `fm-lavish-note.sh`      | The Lavish board Send-hook receiver: file one captain note per accepted Send with batch-keyed replay dedupe, failing nonzero so the server's outbox retries |
 | `fm-tg.sh`               | The outbound Telegram lane that owns every line firstmate sends to Telegram: serialized sends with journal-keyed dedupe and retry, failing closed while gitignored config/tg-target is absent |
 | `fm-mail.sh`             | General-purpose mail plane: read unseen IMAP mail, send one SMTP message, or surface new mail as a `check` wake via `poll` (configuration in the home's gitignored `.env`) |
 | `fm-mail.py`             | The IMAP/SMTP engine behind `fm-mail.sh` |
