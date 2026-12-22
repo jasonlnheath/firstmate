@@ -615,8 +615,9 @@ To repeat the check on a live session, turn the feature on, wait one watcher pol
 `herdr workspace create` seeds one default tab.
 Firstmate prunes it only after a real task tab exists and only when the same create response supplied the seeded tab id.
 An adopted workspace never supplies that id and can never enter the prune path, regardless of labels or tab count.
-Immediately before close, Firstmate rechecks the exact tab, expected seed label, and native agent state.
-A working seed pane is never closed.
+Immediately before close, Firstmate rechecks that the exact tab holds exactly one pane and reads that pane's native agent state.
+A split seed tab or a working seed pane is never closed.
+The seed tab's label is not checked, because a shell prompt hook can rename the default `1` before the prune runs.
 
 This created-versus-adopted gate is a destructive safety boundary.
 A prior label heuristic could adopt a captain-owned workspace named `firstmate` and close its live seed-shaped tab.
