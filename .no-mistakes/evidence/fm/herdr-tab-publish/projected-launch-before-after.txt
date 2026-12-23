@@ -1,0 +1,102 @@
+Real fm-spawn.sh --scout --backend herdr launches, lab session on herdr 0.9.5, Omarchy 4.6.1 bash hook live in every pane.
+Each call below was passed through to the real herdr binary; a transparent recorder logged it.
+
+===== BASE 0f840daf: spawn output (quoted from this run, abridged)
+error: disposable herdr presentation workspace did not converge to exactly one task pane   (fm-spawn exit=1)
+retry: warning: no exact herdr presentation token match ...; spawning flat   (landed as a second tab in the firstmate workspace)
+
+===== BASE 0f840daf: herdr calls of the failing launch (seeded tab w2:t1 already renamed to 'demo'; it is never closed)
+16:57:40.465 herdr tab list --workspace w1 --session fm-lab-shot-base-3625846-1592
+    -> [{"tab_id":"w1:t1","label":"fmtab.Lh8fJu","pane_count":1}]
+16:57:40.474 herdr workspace create --cwd /tmp/fmtab.Lh8fJu/fm-lab.gtcXEc/projects/demo --label └ readme-check · p:DIKJeCRNDzYzc8-EhRmD9A --no-focus --session fm-lab-shot-base-3625846-1592
+    -> {"root_pane":{"agent_status":"unknown","cwd":"/tmp/fmtab.Lh8fJu/fm-lab.gtcXEc/projects/demo","focused":false,"foreground_cwd":"/tmp...
+16:57:40.486 herdr tab list --workspace w1 --session fm-lab-shot-base-3625846-1592
+    -> [{"tab_id":"w1:t1","label":"fmtab.Lh8fJu","pane_count":1}]
+16:57:40.508 herdr tab list --workspace w1 --session fm-lab-shot-base-3625846-1592
+    -> [{"tab_id":"w1:t1","label":"fmtab.Lh8fJu","pane_count":1}]
+16:57:40.518 herdr tab create --workspace w2 --cwd /tmp/fmtab.Lh8fJu/fm-lab.gtcXEc/projects/demo --label fm-readme-check --no-focus --session fm-lab-shot-base-3625846-1592
+    -> {"root_pane":{"agent_status":"unknown","cwd":"/tmp/fmtab.Lh8fJu/fm-lab.gtcXEc/projects/demo","focused":false,"foreground_cwd":"/tmp...
+16:57:40.530 herdr tab list --workspace w1 --session fm-lab-shot-base-3625846-1592
+    -> [{"tab_id":"w1:t1","label":"fmtab.Lh8fJu","pane_count":1}]
+16:57:40.549 herdr tab list --workspace w1 --session fm-lab-shot-base-3625846-1592
+    -> [{"tab_id":"w1:t1","label":"fmtab.Lh8fJu","pane_count":1}]
+16:57:40.558 herdr tab list --workspace w2 --session fm-lab-shot-base-3625846-1592
+    -> [{"tab_id":"w2:t1","label":"demo","pane_count":1},{"tab_id":"w2:t2","label":"fm-readme-check","pane_count":1}]
+16:57:40.575 herdr tab list --workspace w1 --session fm-lab-shot-base-3625846-1592
+    -> [{"tab_id":"w1:t1","label":"fmtab.Lh8fJu","pane_count":1}]
+16:57:40.583 herdr tab list --workspace w2 --session fm-lab-shot-base-3625846-1592
+    -> [{"tab_id":"w2:t1","label":"demo","pane_count":1},{"tab_id":"w2:t2","label":"fm-readme-check","pane_count":1}]
+16:57:40.589 herdr pane list --workspace w2 --session fm-lab-shot-base-3625846-1592
+    -> [{"pane_id":"w2:p1","tab_id":"w2:t1"},{"pane_id":"w2:p2","tab_id":"w2:t2"}]
+16:57:40.610 herdr tab list --workspace w1 --session fm-lab-shot-base-3625846-1592
+    -> [{"tab_id":"w1:t1","label":"fmtab.Lh8fJu","pane_count":1}]
+16:57:40.629 herdr tab list --workspace w2 --session fm-lab-shot-base-3625846-1592
+    -> [{"tab_id":"w2:t1","label":"demo","pane_count":1},{"tab_id":"w2:t2","label":"fm-readme-check","pane_count":1}]
+16:57:40.650 herdr pane close w2:p2 --session fm-lab-shot-base-3625846-1592
+    -> {"type":"ok"}
+16:57:40.669 herdr tab list --workspace w1 --session fm-lab-shot-base-3625846-1592
+    -> [{"tab_id":"w1:t1","label":"fmtab.Lh8fJu","pane_count":1}]
+16:57:40.684 herdr tab list --workspace w1 --session fm-lab-shot-base-3625846-1592
+    -> [{"tab_id":"w1:t1","label":"fmtab.Lh8fJu","pane_count":1}]
+16:57:40.703 herdr tab list --workspace w2 --session fm-lab-shot-base-3625846-1592
+    -> [{"tab_id":"w2:t1","label":"demo","pane_count":1}]
+16:57:40.710 herdr pane list --workspace w2 --session fm-lab-shot-base-3625846-1592
+    -> [{"pane_id":"w2:p1","tab_id":"w2:t1"}]
+16:57:40.810 herdr tab list --workspace w1 --session fm-lab-shot-base-3625846-1592
+    -> [{"tab_id":"w1:t1","label":"fmtab.Lh8fJu","pane_count":1}]
+
+===== TARGET a9997b5b: herdr calls of a succeeding launch (seeded tab w2:t1 renamed; its pane w2:p1 is closed)
+16:57:45.044 herdr tab list --workspace w1 --session fm-lab-shot-fix-3625931-22778
+    -> [{"tab_id":"w1:t1","label":"fmtab.Lh8fJu","pane_count":1}]
+16:57:45.054 herdr workspace create --cwd /tmp/fmtab.Lh8fJu/fm-lab.KL1P6B/projects/demo-readme-check-a --label └ readme-check-a · p:pqe04xkI6vk75n6czgbZCA --no-focus --session fm-lab-shot-fix-3625931-22778
+    -> {"root_pane":{"agent_status":"unknown","cwd":"/tmp/fmtab.Lh8fJu/fm-lab.KL1P6B/projects/demo-readme-check-a","focused":false,"foregr...
+16:57:45.065 herdr tab list --workspace w1 --session fm-lab-shot-fix-3625931-22778
+    -> [{"tab_id":"w1:t1","label":"fmtab.Lh8fJu","pane_count":1}]
+16:57:45.087 herdr tab list --workspace w1 --session fm-lab-shot-fix-3625931-22778
+    -> [{"tab_id":"w1:t1","label":"fmtab.Lh8fJu","pane_count":1}]
+16:57:45.096 herdr tab create --workspace w2 --cwd /tmp/fmtab.Lh8fJu/fm-lab.KL1P6B/projects/demo-readme-check-a --label fm-readme-check-a --no-focus --session fm-lab-shot-fix-3625931-22778
+    -> {"root_pane":{"agent_status":"unknown","cwd":"/tmp/fmtab.Lh8fJu/fm-lab.KL1P6B/projects/demo-readme-check-a","focused":false,"foregr...
+16:57:45.108 herdr tab list --workspace w1 --session fm-lab-shot-fix-3625931-22778
+    -> [{"tab_id":"w1:t1","label":"fmtab.Lh8fJu","pane_count":1}]
+16:57:45.128 herdr tab list --workspace w1 --session fm-lab-shot-fix-3625931-22778
+    -> [{"tab_id":"w1:t1","label":"fmtab.Lh8fJu","pane_count":1}]
+16:57:45.136 herdr tab list --workspace w2 --session fm-lab-shot-fix-3625931-22778
+    -> [{"tab_id":"w2:t1","label":"demo-readme-check-a","pane_count":1},{"tab_id":"w2:t2","label":"fm-readme-check-a","pane_count":1}]
+16:57:45.145 herdr pane list --workspace w2 --session fm-lab-shot-fix-3625931-22778
+    -> [{"pane_id":"w2:p1","tab_id":"w2:t1"},{"pane_id":"w2:p2","tab_id":"w2:t2"}]
+16:57:45.153 herdr agent get w2:p1 --session fm-lab-shot-fix-3625931-22778
+    -> 
+16:57:45.168 herdr tab list --workspace w1 --session fm-lab-shot-fix-3625931-22778
+    -> [{"tab_id":"w1:t1","label":"fmtab.Lh8fJu","pane_count":1}]
+16:57:45.187 herdr tab list --workspace w2 --session fm-lab-shot-fix-3625931-22778
+    -> [{"tab_id":"w2:t1","label":"demo-readme-check-a","pane_count":1},{"tab_id":"w2:t2","label":"fm-readme-check-a","pane_count":1}]
+16:57:45.210 herdr pane close w2:p1 --session fm-lab-shot-fix-3625931-22778
+    -> {"type":"ok"}
+16:57:45.224 herdr tab list --workspace w1 --session fm-lab-shot-fix-3625931-22778
+    -> [{"tab_id":"w1:t1","label":"fmtab.Lh8fJu","pane_count":1}]
+16:57:45.238 herdr tab list --workspace w1 --session fm-lab-shot-fix-3625931-22778
+    -> [{"tab_id":"w1:t1","label":"fmtab.Lh8fJu","pane_count":1}]
+16:57:45.245 herdr tab list --workspace w2 --session fm-lab-shot-fix-3625931-22778
+    -> [{"tab_id":"w2:t2","label":"fm-readme-check-a","pane_count":1}]
+16:57:45.251 herdr pane list --workspace w2 --session fm-lab-shot-fix-3625931-22778
+    -> [{"pane_id":"w2:p2","tab_id":"w2:t2"}]
+16:57:45.286 herdr tab list --workspace w2 --session fm-lab-shot-fix-3625931-22778
+    -> [{"tab_id":"w2:t2","label":"fm-readme-check-a","pane_count":1}]
+16:57:45.294 herdr pane list --workspace w2 --session fm-lab-shot-fix-3625931-22778
+    -> [{"pane_id":"w2:p2","tab_id":"w2:t2"}]
+16:57:47.712 herdr agent get w2:p2 --session fm-lab-shot-fix-3625931-22778
+    -> 
+
+===== tab names the Omarchy shell hook recorded (isolated XDG_STATE_HOME)
+w1:t1: fmtab.Lh8fJu
+w2:t1: demo-readme-check-a
+w3:t1: demo-readme-check-b
+w4:t1: demo-readme-check-c
+w5:t1: cwd-renamed
+w6:t1: cwd-split
+w7:t1: cwd-working
+w8:t1: cwd-adopted
+w9:t1: cwd-renamed
+wA:t1: cwd-split
+wB:t1: cwd-working
+wC:t1: cwd-adopted

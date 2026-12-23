@@ -1,0 +1,65 @@
+Real adapter functions against a real herdr 0.9.5 lab session; tabs renamed by the live Omarchy hook.
+########## TARGET a9997b5b
+## A. renamed seeded tab, flat spawn path
+  before create_task (seeded=wD:t1):
+    tab wD:t1  label=cwd-renamed  panes=1
+wD:t2 wD:p2  rc=0
+  after:
+    tab wD:t2  label=fm-renamed  panes=1
+## B. seeded tab split into two panes (repurposed) must survive
+  before create_task (seeded=wE:t1):
+    tab wE:t1  label=cwd-split  panes=2
+wE:t2 wE:p3  rc=0
+  after:
+    tab wE:t1  label=cwd-split  panes=2
+    tab wE:t2  label=fm-split  panes=1
+## C. seeded pane with a working agent must survive
+  agent get wF:p1 -> working
+  before create_task (seeded=wF:t1):
+    tab wF:t1  label=cwd-working  panes=1
+wF:t2 wF:p2  rc=0
+  after:
+    tab wF:t1  label=cwd-working  panes=1
+    tab wF:t2  label=fm-working  panes=1
+## D. adopted (captain-owned) workspace, one renamed tab with a live process
+  container_ensure -> wG (captain ws=wG)  seeded_tab_id=''
+  before:
+    tab wG:t1  label=cwd-adopted  panes=1
+  rc=0
+  after:
+    tab wG:t1  label=cwd-adopted  panes=1
+    tab wG:t2  label=fm-adopted  panes=1
+  captain pane foreground: sleep 613
+
+########## BASE 0f840daf
+## A. renamed seeded tab, flat spawn path
+  before create_task (seeded=wH:t1):
+    tab wH:t1  label=cwd-renamed  panes=1
+wH:t2 wH:p2  rc=0
+  after:
+    tab wH:t1  label=cwd-renamed  panes=1
+    tab wH:t2  label=fm-renamed  panes=1
+## B. seeded tab split into two panes (repurposed) must survive
+  before create_task (seeded=wJ:t1):
+    tab wJ:t1  label=cwd-split  panes=2
+wJ:t2 wJ:p3  rc=0
+  after:
+    tab wJ:t1  label=cwd-split  panes=2
+    tab wJ:t2  label=fm-split  panes=1
+## C. seeded pane with a working agent must survive
+  agent get wK:p1 -> working
+  before create_task (seeded=wK:t1):
+    tab wK:t1  label=cwd-working  panes=1
+wK:t2 wK:p2  rc=0
+  after:
+    tab wK:t1  label=cwd-working  panes=1
+    tab wK:t2  label=fm-working  panes=1
+## D. adopted (captain-owned) workspace, one renamed tab with a live process
+  container_ensure -> wM (captain ws=wM)  seeded_tab_id=''
+  before:
+    tab wM:t1  label=cwd-adopted  panes=1
+  rc=0
+  after:
+    tab wM:t1  label=cwd-adopted  panes=1
+    tab wM:t2  label=fm-adopted  panes=1
+  captain pane foreground: sleep 613

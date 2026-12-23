@@ -1,0 +1,12 @@
+--- BASE adapter: test_projection_create_uses_exact_response_ids_and_leaves_one_task_pane
+not ok - projection create should succeed from complete exact responses
+exit=1
+--- BASE adapter: test_renamed_seeded_default_tab_is_still_pruned
+not ok - a renamed seeded default tab must still be pruned, tabs left: proj,fm-renamed
+exit=1
+--- BASE adapter: test_split_seeded_default_tab_is_not_pruned
+not ok - a seeded tab split into two panes was repurposed and must not be closed (unexpected: 'paneclose')
+exit=1
+--- BASE adapter: test_workspace_ensure_prunes_default_tab
+ok - fm_backend_herdr_create_task: prunes exactly the seeded default tab container_ensure identified, once the first real task tab exists
+exit=0
