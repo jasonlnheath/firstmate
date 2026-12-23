@@ -1,17 +1,16 @@
-# Verification: the agy (Antigravity CLI) crewmate/scout adapter
+# Verification: the agy (Antigravity CLI) adapter
 
-Active empirical facts for firstmate's agy adapter.
+Active empirical facts for firstmate's agy adapter (crewmate, scout, local secondmate, and remote secondmate).
 The skill tree rooted at [`.agents/skills/harness-adapters/SKILL.md`](../../.agents/skills/harness-adapters/SKILL.md) owns the operating facts through [`references/harness/agy.md`](../../.agents/skills/harness-adapters/references/harness/agy.md); this record owns how they were established and what is still unproven.
 
 ## Subject
 
 | Field | Value |
 |---|---|
-| Version | `agy 1.2.0`; the send-confirmation timing below was re-measured on `agy 1.2.1` (2026-09-12) |
-| Verified | 2026-09-10 |
-| Binary | `/home/andpod/.local/bin/agy`, an ELF 64-bit Go-compiled single executable |
-| Platform | Linux x64 (Arch, kernel 7.2.3) |
-| Backend | Herdr, in an isolated non-`default` lab session (`fm-lab-firstmate-agy-ad-*` via `bin/fm-herdr-lab.sh`); the live `default` session was unchanged throughout |
+| Versions | `agy 1.2.0` / `1.2.1` (crewmate/scout, 2026-09-10 / 2026-09-12); `agy 1.5.28` Linux and `agy 1.6.3` macOS darwin (primary/secondmate, 2026-12-23) |
+| Binaries | Linux `/usr/bin/agy` (1.5.28); macOS `~/.local/bin/agy` (1.6.3 arm64), Go-compiled single executables |
+| Platforms | Linux x64 and macOS arm64 (Darwin 27.2.0, stock Bash 3.2.57) |
+| Backends | Herdr (crewmate/scout lab `fm-lab-firstmate-agy-ad-*` via `bin/fm-herdr-lab.sh`), isolated tmux (Linux 1.5.28 secondmate lab), and isolated PTY (macOS 1.6.3 secondmate lab); live fleet state and `default`/`fm-remote` sessions were unchanged throughout |
 
 Every command below ran inside the disposable firstmate task worktree or the named Herdr lab session.
 No captain fleet state was touched.
@@ -153,12 +152,41 @@ Same-copy relaunch held: `bin/fm-control.sh relaunch --note` replaced the worker
 Exit held: `bin/fm-control.sh exit` stopped the worker, the registry returned `agent_not_found`, and the pane remained a lone shell in the worktree with all work intact.
 No automatic quota failover was exercised or claimed; every handoff above was an explicit supervised relaunch.
 
+## Differences observed on agy 1.5.28 (Linux) and 1.6.3 (macOS darwin) vs 1.2.0
+
+- **Lifecycle hooks (`.agents/hooks.json`)**: `agy 1.2.0` exposed no hook surface; `1.5.28` and `1.6.3` discover workspace `.agents/hooks.json` with `SessionStart`, `PreToolUse`, `PostToolUse`, `PreInvocation`, `PostInvocation`, and `Stop`, running each command with `cwd` set to `.agents/` and preserving `FM_HOME` in the environment.
+  `agy` does not load `.claude/settings.json` (verified live on macOS 1.6.3: tracked Claude SessionStart/Stop hooks did not fire).
+- **Shared server and `--no-server` (`1.6.3`)**: `agy 1.6.3` adds `--server`, `--no-server`, and `agy server` (`1.5.28` does not list `--no-server`).
+  Passing `--no-server` keeps the language server embedded (`agy server status` remained `Status: inactive` while live on macOS 1.6.3), guaranteeing each secondmate runs under its own `agy` PID and `FM_HOME`.
+  `bin/fm-spawn.sh` probes `agy --help` for `--no-server` and adds it automatically on `--secondmate` launches when advertised.
+- **Process ancestry and environment variables**: both `run_command` tool calls (`zsh -> agy` on macOS, `bash -> agy` on Linux) and `.agents/hooks.json` hook processes (`sh -> agy`, same `agy` PID) descend directly from the bare-word `agy` process (`comm=agy`).
+  `agy 1.5.28+` sets `ANTIGRAVITY_AGENT=1` and `ANTIGRAVITY_CONVERSATION_ID` in tool subprocesses (and `ANTIGRAVITY_CONVERSATION_ID` in hooks), but Firstmate deliberately stays on anchored `agy` ancestry rather than promoting an env marker, so child workers launched by an agy secondmate cannot inherit an agy identity.
+  `bin/fm-harness.sh` climbs up to 16 hops (matching `bin/fm-session-lock-lib.sh`), and `bin/fm-sessionstart-agy.sh` runs via `exec` from `.agents/hooks.json` capturing through a temp file, so nested `SessionStart` hook chains reliably detect `agy` through `fm_run_timed`.
+- **Model and effort interaction (`1.6.3`)**: `agy --help` now lists `--effort (none|low|medium|high|xhigh|max)`, and `agy models` still emits tab-separated `<id>\t<label>` when piped (for example `gemini-4-neon-medium\tGemini Neon (Medium)`).
+  On `agy 1.6.3`, passing an `--effort` that disagrees with a suffixed model id exits 1 (`--model gemini-4-neon-medium --effort low` fails with `conflicts with --effort=low`, and `--model gemini-4-neon-high --effort max` fails with `conflicts with --effort=max`), while matching pairs (`--model gemini-4-neon-medium --effort medium`, `--model gemini-4-neon-xhigh --effort xhigh`) succeed.
+- **Unchanged vendor signals**: the folder-trust dialog text (`Do you trust the contents of this project?`), `trustedWorkspaces` persistence in `~/.gemini/antigravity-cli/settings.json` (logical and resolved paths, including macOS `/tmp` -> `/private/tmp`), the pinned busy footer (`esc to cancel`), the idle footer (`? for shortcuts`), single-`Escape` interrupt, and `/quit` exit are unchanged on `1.5.28` and `1.6.3`.
+
+## Primary and secondmate supervision (verified live 2026-12-23)
+
+Two isolated end-to-end labs verified the full primary/secondmate contract without touching live homes or config:
+
+- **Linux `agy 1.5.28` via `bin/fm-spawn.sh --secondmate --harness agy --backend tmux`** (isolated tmux server and throwaway `HOME` staging `~/.gemini`, `--model gemini-4-neon-low --effort low`):
+  - `bin/fm-agy-trust.sh --secondmate-home` pre-registered the seeded home; launch proceeded with no trust dialog.
+  - `.agents/hooks.json` `SessionStart` (`bin/fm-sessionstart-agy.sh`) acquired `state/.lock` under the live `agy` PID (`fm-lock.sh status` -> `lock: held by live harness pid 3848453`) and injected `SUPERVISION OPERATING INSTRUCTIONS - primary harness: agy`.
+  - `.agents/hooks.json` `PreToolUse` (`bin/fm-arm-pretool-check.sh --agy`) denied `bin/fm-watch-arm.sh &` with `[watcher-background]`; ordinary commands allowed with empty stdout and exit 0 (note: returning `{}` on `PreToolUse` denies in agy, while empty stdout with exit 0 allows cleanly without overriding user permission prompts).
+  - The secondmate armed `exec bin/fm-watch-arm.sh` via `run_command` (`WaitMsBeforeAsync: 500`), settled idle (`? for shortcuts`) with a live watcher lock, and automatically woke when `done [at=<epoch>]: lab worker completed successfully` was appended to `state/lab-worker.status`, running `bin/fm-wake-drain.sh` and writing `WAKE_DRAIN_VERIFIED`.
+- **macOS darwin `agy 1.6.3` with `--no-server --model gemini-4-neon-medium --effort medium`** (isolated `/tmp` seeded secondmate home over PTY, `trustedWorkspaces` pre-registered via `bin/fm-agy-trust.sh --secondmate-home` and cleaned up on exit):
+  - `trust_dialog_appeared: False`; `agy server status` stayed `Status: inactive` while live.
+  - `SessionStart` injected `SUPERVISION OPERATING INSTRUCTIONS - primary harness: agy` and held `state/.lock` (`lock: held by live harness pid 21444`).
+  - Attempting to end the first turn without arming a watcher triggered `.agents/hooks.json` `Stop` (`bin/fm-turnend-guard-agy.sh`), which returned `{"decision":"continue","reason":...}` and forced continuation (`STOP_GUARD_CONTINUED`).
+  - After arming `exec bin/fm-watch-arm.sh` via background `run_command` and settling idle, appending `done [at=<epoch>]: mac lab worker completed` to `state/mac-worker.status` automatically woke the secondmate, which ran `bin/fm-wake-drain.sh` and wrote `MAC_WAKE_VERIFIED`.
+
 ## What is still unproven
 
 The unauthenticated failure mode was never observed; this host's agy runs signed in, so any auth prompt is a fail-loud credential blocker, not a handled dialog.
 No slash-skill invocation form was verified, so skill invocation stays natural language.
 `--continue` and `--conversation` resume were never exercised; recovery uses deterministic relaunch from the brief on disk.
-No primary or secondmate behavior was built or tested, and none is claimed.
+No `agy` dialog mirror exists for attended `supervision-host` sessions, so attended wakes on `agy` follow the background-notify path directly.
 
 ## Refreshing this record
 

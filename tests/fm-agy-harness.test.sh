@@ -22,8 +22,12 @@
 #      ready on an unregistered path until the dialog has been answered (the
 #      Herdr native-busy-before-dialog race), and fails the spawn with endpoint
 #      cleanup when the brief cannot be confirmed to run in the worktree.
-#   5. agy is a crewmate/scout adapter only: a secondmate launch is refused,
-#      and nothing is armed as busy wiring because no writer could clear it.
+#   5. agy supports crewmate, scout, local secondmate, and remote secondmate
+#      work: session-lock identity includes anchored `^agy$`, trust pre-registers
+#      seeded secondmate homes (`--secondmate-home`), `--no-server` rides
+#      secondmate launches when advertised by `agy --help`, `.agents/hooks.json`
+#      adapters handle SessionStart/PreToolUse/Stop, and worker launches still
+#      arm no busy wiring because no per-task writer clears it.
 #   6. The busy signature is the pinned `esc to cancel` status row alone; the
 #      free-floating `Generating...` word must never read busy on its own.
 #   7. Herdr's registry already tracks agy, and exit detection proves the
@@ -122,7 +126,20 @@ test_agy_claims_no_inherited_launcher_marker() {
   local fakebin out
   # AGENT=1 was observed on a live agy TUI as inherited launcher state, so it
   # must never promote to an agy identity the way GEMINI_CLI does for gemini.
-  out=$(AGENT=1 "$HARNESS")
+  # Stub ps to a plain shell ancestry so running this suite from inside a real
+  # agy session does not walk up to the test runner's own agy ancestor.
+  fakebin=$(fm_fakebin "$TMP_ROOT/anc-agent-only")
+  cat > "$fakebin/ps" <<'SH'
+#!/usr/bin/env bash
+case "$*" in
+  *"comm="*) printf 'bash\n'; exit 0 ;;
+  *"args="*) printf 'bash\n'; exit 0 ;;
+  *"ppid="*) printf '1\n'; exit 0 ;;
+esac
+exit 1
+SH
+  chmod +x "$fakebin/ps"
+  out=$(AGENT=1 PATH="$fakebin:$PATH" "$HARNESS")
   [ "$out" != agy ] \
     || fail "an inherited AGENT=1 must never claim the agy identity, got '$out'"
   # Drive the hazard the other way: agy does not clear an inherited CLAUDECODE,
@@ -151,7 +168,7 @@ test_agy_control_mechanics_are_the_verified_ones() {
   fm_control_harness_supports_kind agy scout || fail "agy must run scouts"
   fm_control_harness_supports_kind agy ship || fail "agy must run ships"
   fm_control_harness_supports_kind agy secondmate \
-    && fail "agy must refuse secondmates" || true
+    || fail "agy must support secondmates"
   [ "$(fm_control_interrupt_key agy)" = Escape ] || fail "agy must interrupt on Escape"
   [ "$(fm_control_interrupt_repeat agy)" = 1 ] || fail "agy must interrupt on a single press"
   [ -z "$(fm_control_interrupt_clear_key agy)" ] || fail "agy must need no clear key"
@@ -850,34 +867,312 @@ test_agy_pre_trusted_path_that_never_turns_busy_fails_the_spawn() {
 }
 
 test_agy_missing_binary_refuses_before_pane_creation() {
-  local id rec out rc
+  local id rec out rc saved_base dir filtered_path='' d_idx=0 mirror
   id="agy-missing-z5-$$"
   rec=$(make_agy_spawn_case missing "$id")
   read_agy_spawn_record "$rec"
   rm "$FAKEBIN_DIR/agy"
+  saved_base=$BASE_PATH
+  # On hosts where agy is installed in a system bin dir (e.g. /usr/bin/agy,
+  # with /bin -> /usr/bin), mirror any BASE_PATH dir holding agy without it so
+  # this test exercises a genuinely absent executable.
+  IFS=: read -r -a path_dirs <<< "$BASE_PATH"
+  for dir in "${path_dirs[@]}"; do
+    [ -n "$dir" ] || continue
+    if [ -x "$dir/agy" ]; then
+      d_idx=$((d_idx + 1))
+      mirror="$CASE_DIR/noagy-bin-$d_idx"
+      "$NODE_BIN" -e '
+        const fs = require("node:fs"), path = require("node:path");
+        const [src, dst] = process.argv.slice(1);
+        fs.mkdirSync(dst, { recursive: true });
+        for (const name of fs.readdirSync(src)) {
+          if (name === "agy") continue;
+          try { fs.symlinkSync(path.join(src, name), path.join(dst, name)); } catch {}
+        }
+      ' "$dir" "$mirror"
+      dir=$mirror
+    fi
+    filtered_path=${filtered_path:+$filtered_path:}$dir
+  done
+  BASE_PATH=$filtered_path
   rc=0
   out=$(run_agy_spawn "$CASE_DIR" "$HOME_DIR" "$PROJ_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$id") || rc=$?
+  BASE_PATH=$saved_base
   [ "$rc" -ne 0 ] || fail "a missing agy executable should refuse the spawn"
   assert_contains "$out" "agy executable not found on PATH" "missing agy diagnostic lacked its concrete reason"
   [ -s "$CASE_DIR/launch.log" ] && fail "a missing agy executable created a launch command" || true
   pass "fm-spawn: a missing agy executable refuses before pane creation"
 }
 
-test_agy_secondmate_is_refused() {
-  local id rec out rc
-  id="agy-secondmate-z6-$$"
-  rec=$(make_agy_spawn_case secondmate-refuse "$id")
-  read_agy_spawn_record "$rec"
+test_agy_session_lock_recognizes_agy_only() {
+  local ok
+  # shellcheck source=/dev/null
+  . "$ROOT/bin/fm-session-lock-lib.sh"
+  fm_harness_process_matches agy 'agy --prompt-interactive hi' \
+    || fail "fm-session-lock-lib must match the exact agy process name"
+  fm_harness_process_matches /Users/example/.local/bin/agy '/Users/example/.local/bin/agy --no-server' \
+    || fail "fm-session-lock-lib must match a full path ending in agy"
+  fm_harness_process_matches magyk 'magyk --serve' \
+    && fail "fm-session-lock-lib must not match unrelated magyk" || true
+  fm_harness_process_matches bash 'bash -c "echo agy"' \
+    && fail "fm-session-lock-lib must not match bash carrying agy in args" || true
+  ok=$(fm_harness_path_name '/usr/local/bin/agy' || true)
+  [ "$ok" = agy ] || fail "fm_harness_path_name must return agy for /usr/local/bin/agy, got '$ok'"
+  pass "fm-session-lock-lib: anchored agy matches and unrelated fragments do not"
+}
+
+test_agy_trust_secondmate_home_mode() {
+  local case_dir home sm sm_link store out rc bad_home
+  case_dir="$TMP_ROOT/trust-secondmate"
+  home="$case_dir/home"
+  sm="$case_dir/sm-mate"
+  sm_link="$case_dir/sm-mate-link"
+  store="$home/.gemini/antigravity-cli/settings.json"
+  mkdir -p "$home/.gemini/antigravity-cli" "$sm/bin" "$sm/state" "$sm/data" "$sm/config" "$sm/projects"
+  printf '# Firstmate\n' > "$sm/AGENTS.md"
+  printf 'mate-1\n' > "$sm/.fm-secondmate-home"
+  printf '%s\n' '{"model":"Gemini Neon (Medium)","trustedWorkspaces":["/keep/me"]}' > "$store"
+  ln -s "$sm" "$sm_link"
+
+  out=$(HOME="$home" "$TRUST" --secondmate-home "$sm_link" mate-1 2>&1) \
+    || fail "a seeded secondmate home must be trusted: $out"
+  assert_agy_trusted "$store" "$sm_link" "the logical secondmate home path was not registered"
+  assert_agy_trusted "$store" "$sm" "the resolved secondmate home path was not registered"
+  assert_agy_trusted "$store" "/keep/me" "secondmate trust dropped an existing entry"
+  [ "$(agy_store_value "$store" model)" = '"Gemini Neon (Medium)"' ] \
+    || fail "secondmate trust dropped an unrelated settings key"
+
+  rc=0; out=$(HOME="$home" "$TRUST" --secondmate-home "$sm" wrong-id 2>&1) || rc=$?
+  [ "$rc" -ne 0 ] || fail "a mismatched secondmate id must be refused"
+  assert_contains "$out" "marked for secondmate 'mate-1', not 'wrong-id'" "wrong-id refusal lacked its reason"
+
+  bad_home="$case_dir/unmarked"
+  mkdir -p "$bad_home/bin" "$bad_home/state"
+  printf '# Firstmate\n' > "$bad_home/AGENTS.md"
+  rc=0; out=$(HOME="$home" "$TRUST" --secondmate-home "$bad_home" mate-1 2>&1) || rc=$?
+  [ "$rc" -ne 0 ] || fail "an unmarked checkout must be refused in --secondmate-home mode"
+  assert_agy_not_trusted "$store" "$bad_home" "a refused unmarked home was still registered"
+
+  mkdir -p "$case_dir/outside"
+  bad_home="$case_dir/escape"
+  mkdir -p "$bad_home/bin"
+  printf '# Firstmate\n' > "$bad_home/AGENTS.md"
+  printf 'mate-esc\n' > "$bad_home/.fm-secondmate-home"
+  ln -s "$case_dir/outside" "$bad_home/state"
+  rc=0; out=$(HOME="$home" "$TRUST" --secondmate-home "$bad_home" mate-esc 2>&1) || rc=$?
+  [ "$rc" -ne 0 ] || fail "a secondmate home with an escaping state symlink must be refused"
+  assert_agy_not_trusted "$store" "$bad_home" "a refused escaping home was still registered"
+  pass "fm-agy-trust.sh: --secondmate-home trusts seeded homes and refuses out-of-scope homes"
+}
+
+test_agy_secondmate_spawn_succeeds_and_honors_no_server() {
+  local id case_dir home sm fakebin out rc launch store meta
+  id="agy-sm-z6-$$"
+  case_dir="$TMP_ROOT/secondmate-spawn"
+  home="$case_dir/home"
+  sm="$case_dir/sm-home"
+  fakebin=$(make_agy_fakebin "$case_dir/fake")
+  # Teach this fake agy to advertise --no-server on --help via stderr (Go flag.Usage, agy 1.6.3+)
+  cat > "$fakebin/agy" <<'SH'
+#!/usr/bin/env bash
+set -u
+case "${1:-}" in
+  --help)
+    printf 'Usage of agy:\n  --no-server  Run with an embedded language server\n' >&2
+    exit 0 ;;
+  models)
+    printf 'gemini-4-neon-medium\tGemini Neon (Medium)\n'
+    exit 0 ;;
+esac
+exit 9
+SH
+  chmod +x "$fakebin/agy"
+  mkdir -p "$home/data/$id" "$home/projects" "$home/state" "$home/config"
+  mkdir -p "$home/.gemini/antigravity-cli"
+  printf '%s\n' '{"trustedWorkspaces":[]}' > "$home/.gemini/antigravity-cli/settings.json"
+  mkdir -p "$sm/bin" "$sm/state" "$sm/data" "$sm/config" "$sm/projects"
+  git -C "$sm" init -q
+  printf '# Firstmate\n' > "$sm/AGENTS.md"
+  printf '%s\n' "$id" > "$sm/.fm-secondmate-home"
+  printf 'kind=local\n' > "$sm/.fm-secondmate-parent"
+  cat > "$home/data/$id/brief.md" <<'EOF'
+# Secondmate charter
+Supervise the test domain.
+EOF
+  cp "$home/data/$id/brief.md" "$sm/data/charter.md"
+  touch "$home/state/.last-watcher-beat"
+  : > "$case_dir/launch.log"
+  : > "$case_dir/tmux-calls.log"
+  : > "$case_dir/agy.state"
+
+  out=$(HOME="$home" FM_ROOT_OVERRIDE='' FM_HOME="$home" \
+    FM_STATE_OVERRIDE="$home/state" FM_DATA_OVERRIDE="$home/data" \
+    FM_PROJECTS_OVERRIDE="$home/projects" FM_CONFIG_OVERRIDE="$home/config" \
+    FM_SPAWN_NO_GUARD=1 FM_SKIP_SECONDMATE_SYNC=1 FM_SKIP_SECONDMATE_INHERIT=1 \
+    FM_FAKE_PANE_PATH="$sm" TMUX="fake,1,0" \
+    FM_FAKE_LAUNCH_LOG="$case_dir/launch.log" \
+    FM_FAKE_TMUX_CALL_LOG="$case_dir/tmux-calls.log" \
+    FM_FAKE_AGY_STATE="$case_dir/agy.state" \
+    FM_FAKE_AGY_SETTINGS="$home/.gemini/antigravity-cli/settings.json" \
+    FM_AGY_READY_POLLS=4 FM_AGY_POLL_INTERVAL=0 FM_AGY_MODELS_TIMEOUT=1 \
+    PATH="$fakebin:$BASE_PATH" \
+    "$SPAWN" "$id" "$sm" --secondmate --harness agy --model gemini-4-neon-medium --effort medium 2>&1)
+  rc=$?
+  expect_code 0 "$rc" "agy secondmate spawn should succeed: $out"
+  assert_contains "$out" "spawned $id harness=agy kind=secondmate" "agy secondmate spawn did not report success"
+  store="$home/.gemini/antigravity-cli/settings.json"
+  assert_agy_trusted "$store" "$sm" "agy secondmate spawn did not pre-register the secondmate home"
+  launch=$(cat "$case_dir/launch.log")
+  assert_contains "$launch" "--no-server" "agy 1.6.3+ secondmate launch did not include --no-server"
+  assert_contains "$launch" "--model 'gemini-4-neon-medium'" "agy secondmate launch did not include model"
+  assert_contains "$launch" "--effort 'medium'" "agy secondmate launch did not include effort"
+  assert_contains "$launch" "FM_HOME=" "agy secondmate launch did not export FM_HOME"
+  assert_contains "$launch" "FM_SUPERVISION_MODEL=persistent" "agy secondmate launch did not export persistent supervision model"
+  meta="$home/state/$id.meta"
+  assert_grep 'harness=agy' "$meta" "agy secondmate meta did not record harness=agy"
+  assert_grep 'kind=secondmate' "$meta" "agy secondmate meta did not record kind=secondmate"
+  pass "fm-spawn: agy secondmate spawn pre-registers trust, exports FM_HOME, and passes --no-server when supported"
+}
+
+test_agy_supervision_instructions_and_hooks() {
+  local out repair host_out case_dir home fakebin sm_wt ss_out stop_out pre_out rc
+  out=$("$ROOT/bin/fm-supervision-instructions.sh" --harness agy)
+  assert_contains "$out" "SUPERVISION OPERATING INSTRUCTIONS - primary harness: agy" \
+    "supervision-instructions did not emit agy header"
+  assert_contains "$out" "WaitMsBeforeAsync: 500" \
+    "supervision-instructions did not render agy background run_command protocol"
+  assert_contains "$out" "exec bin/fm-watch-arm.sh" \
+    "supervision-instructions did not render agy watch arm command"
+  repair=$("$ROOT/bin/fm-supervision-instructions.sh" --harness agy --repair-line)
+  assert_contains "$repair" "agy background run_command" \
+    "agy repair line did not reference agy background run_command"
+
+  case_dir="$TMP_ROOT/agy-hooks"
+  home="$case_dir/home"
+  mkdir -p "$home/config" "$home/state" "$home/data" "$home/projects" "$home/bin"
+  printf 'claude\n' > "$home/config/supervision-host"
+  host_out=$(FM_CONFIG_OVERRIDE="$home/config" "$ROOT/bin/fm-supervision-instructions.sh" --harness agy)
+  assert_contains "$host_out" "exec bin/fm-supervision-host.sh park" \
+    "supervision-host opt-in did not rewrite agy arm command"
+
+  # PreToolUse --agy contract: empty stdout + exit 0 on allow, stdout JSON deny + exit 0 on deny
+  pre_out=$(printf '%s' '{"toolCall":{"name":"run_command","args":{"CommandLine":"echo hello"}}}' \
+    | "$ROOT/bin/fm-arm-pretool-check.sh" --agy 2>&1)
+  rc=$?
+  expect_code 0 "$rc" "arm-pretool --agy allow must exit 0"
+  [ -z "$pre_out" ] || fail "arm-pretool --agy allow must emit empty stdout, got '$pre_out'"
+
+  pre_out=$(printf '%s' '{"toolCall":{"name":"run_command","args":{"CommandLine":"bin/fm-watch-arm.sh &"}}}' \
+    | "$ROOT/bin/fm-arm-pretool-check.sh" --agy)
+  rc=$?
+  expect_code 0 "$rc" "arm-pretool --agy deny must exit 0 for agy protojson contract"
+  [ "$(printf '%s' "$pre_out" | jq -r '.decision')" = deny ] \
+    || fail "arm-pretool --agy deny did not emit decision=deny: $pre_out"
+  assert_contains "$(printf '%s' "$pre_out" | jq -r '.reason')" "[watcher-background]" \
+    "arm-pretool --agy deny lacked reason code"
+
+  # cd-pretool --agy in a real primary checkout
+  mkdir -p "$case_dir/primary/bin"
+  git -C "$case_dir/primary" init -q
+  printf '# Firstmate\n' > "$case_dir/primary/AGENTS.md"
+  cp "$ROOT/bin/fm-cd-pretool-check.sh" "$ROOT/bin/fm-cd-command-policy.mjs" \
+     "$ROOT/bin/fm-arm-command-policy.mjs" "$ROOT/bin/fm-hook-host-lib.sh" "$case_dir/primary/bin/"
+  pre_out=$(printf '%s' '{"toolCall":{"name":"run_command","args":{"CommandLine":"cd projects/demo"}}}' \
+    | "$case_dir/primary/bin/fm-cd-pretool-check.sh" --agy)
+  rc=$?
+  expect_code 0 "$rc" "cd-pretool --agy deny must exit 0"
+  [ "$(printf '%s' "$pre_out" | jq -r '.decision')" = deny ] \
+    || fail "cd-pretool --agy deny did not emit decision=deny: $pre_out"
+
+  # Stop adapter: forces continue once on NO_TOOL_CALL with in-flight work and no watcher; allows continuationActive:true and USER_CANCELED
+  cat > "$home/state/task1.meta" <<'EOF'
+id=task1
+kind=ship
+project=demo
+harness=agy
+window=w:1
+worktree=/tmp/wt
+EOF
+  printf 'sm-hook-test\n' > "$home/.fm-secondmate-home"
+  printf '# Firstmate\n' > "$home/AGENTS.md"
+  fakebin=$(fm_fakebin "$case_dir/fake-ps")
+  cat > "$fakebin/ps" <<'SH'
+#!/usr/bin/env bash
+case "$*" in
+  *"comm="*) printf 'agy\n'; exit 0 ;;
+  *"args="*) printf 'agy --no-server\n'; exit 0 ;;
+  *"ppid="*) printf '1\n'; exit 0 ;;
+esac
+exit 1
+SH
+  chmod +x "$fakebin/ps"
+  stop_out=$(FM_ROOT_OVERRIDE="$home" FM_HOME="$home" FM_STATE_OVERRIDE="$home/state" \
+    FM_CONFIG_OVERRIDE="$home/config" PATH="$fakebin:$PATH" \
+    "$ROOT/bin/fm-turnend-guard-agy.sh" <<< '{"continuationActive":false,"terminationReason":"NO_TOOL_CALL"}')
+  [ "$(printf '%s' "$stop_out" | jq -r '.decision')" = continue ] \
+    || fail "fm-turnend-guard-agy must emit decision=continue when blind, got '$stop_out'"
+  assert_contains "$(printf '%s' "$stop_out" | jq -r '.reason')" "TURN WOULD END BLIND" \
+    "fm-turnend-guard-agy continue reason lacked blind banner"
+
+  stop_out=$(FM_ROOT_OVERRIDE="$home" FM_HOME="$home" FM_STATE_OVERRIDE="$home/state" \
+    FM_CONFIG_OVERRIDE="$home/config" \
+    "$ROOT/bin/fm-turnend-guard-agy.sh" <<< '{"continuationActive":true,"terminationReason":"NO_TOOL_CALL"}')
+  [ "$stop_out" = "{}" ] || fail "fm-turnend-guard-agy must allow when continuationActive=true, got '$stop_out'"
+
+  stop_out=$(FM_ROOT_OVERRIDE="$home" FM_HOME="$home" FM_STATE_OVERRIDE="$home/state" \
+    FM_CONFIG_OVERRIDE="$home/config" \
+    "$ROOT/bin/fm-turnend-guard-agy.sh" <<< '{"continuationActive":false,"terminationReason":"USER_CANCELED"}')
+  [ "$stop_out" = "{}" ] || fail "fm-turnend-guard-agy must allow on USER_CANCELED, got '$stop_out'"
+
+  # SessionStart adapter: emits {} for unmarked crewmate linked worktree
+  fm_git_worktree "$case_dir/primary" "$case_dir/linked-wt" "wt-ss-inert"
+  mkdir -p "$case_dir/linked-wt/state" "$case_dir/linked-wt/bin"
+  printf '# Firstmate\n' > "$case_dir/linked-wt/AGENTS.md"
+  ss_out=$(FM_ROOT_OVERRIDE="$case_dir/linked-wt" FM_HOME="$case_dir/linked-wt" \
+    FM_STATE_OVERRIDE="$case_dir/linked-wt/state" \
+    "$ROOT/bin/fm-sessionstart-agy.sh" <<< '{"hookEventName":"SessionStart"}')
+  [ "$ss_out" = "{}" ] || fail "fm-sessionstart-agy must emit {} in an unmarked crewmate worktree, got '$ss_out'"
+
+  pass "agy primary hooks: supervision instructions, PreToolUse seatbelts, Stop guard, and SessionStart scope hold"
+}
+
+test_agy_remote_control_and_liveness_accept_agy() {
+  local case_dir home out rc
+  case_dir="$TMP_ROOT/remote-liveness"
+  home="$case_dir/home"
+  mkdir -p "$home/bin" "$home/state" "$home/data" "$home/config" "$home/projects"
+  printf '# Firstmate\n' > "$home/AGENTS.md"
+  printf 'mate-r\n' > "$home/.fm-secondmate-home"
+
+  # Remote control launch rejects unverified harnesses before backend check; agy must pass harness check
   rc=0
-  out=$(HOME="$HOME_DIR" FM_ROOT_OVERRIDE='' FM_HOME="$HOME_DIR" \
-    FM_STATE_OVERRIDE="$HOME_DIR/state" FM_DATA_OVERRIDE="$HOME_DIR/data" \
-    FM_PROJECTS_OVERRIDE="$HOME_DIR/projects" FM_CONFIG_OVERRIDE="$HOME_DIR/config" \
-    FM_SPAWN_NO_GUARD=1 PATH="$FAKEBIN_DIR:$BASE_PATH" \
-    "$SPAWN" "$id" --secondmate agy 2>&1) || rc=$?
-  [ "$rc" -ne 0 ] || fail "an agy secondmate spawn should be refused"
-  assert_contains "$out" "agy is a verified crewmate/scout adapter only" \
-    "agy secondmate refusal lacked its concrete reason"
-  pass "fm-spawn: agy cannot be launched as a secondmate"
+  out=$(FM_HOME="$home" FM_ROOT_OVERRIDE="$ROOT" \
+    "$ROOT/bin/fm-remote-secondmate-control.sh" launch mate-r agy gemini-4-neon-medium medium tmux 2>&1) || rc=$?
+  [ "$rc" -ne 0 ] || fail "expected tmux backend refusal after harness validation"
+  assert_contains "$out" "runs only on the herdr backend" \
+    "fm-remote-secondmate-control did not accept agy as a verified remote secondmate harness: $out"
+
+  # Liveness library must classify a dead/missing agy secondmate as relaunchable, not unverified-harness
+  out=$(bash -c '
+    . "$1/bin/fm-secondmate-liveness-lib.sh"
+    fm_backend_agent_state() { printf "missing\n"; }
+    fm_meta_get() {
+      case "$2" in
+        harness) printf "agy\n" ;;
+        window) printf "firstmate:fm-mate-r\n" ;;
+        backend) printf "tmux\n" ;;
+        *) printf "\n" ;;
+      esac
+    }
+    fm_backend_of_meta() { printf "tmux\n"; }
+    fm_backend_target_of_meta() { printf "firstmate:fm-mate-r\n"; }
+    fm_secondmate_liveness_probe "$2/mate-r.meta" mate-r full
+    printf "%s|%s\n" "$FM_SM_LIVE_STATUS" "$FM_SM_LIVE_STATE"
+  ' _ "$ROOT" "$home/state")
+  [ "$out" = "relaunchable|missing" ] \
+    || fail "fm-secondmate-liveness-lib must treat missing agy secondmate as relaunchable, got '$out'"
+  pass "remote-secondmate-control and secondmate-liveness-lib accept agy"
 }
 
 test_agy_spawn_arms_no_busy_wiring() {
@@ -926,5 +1221,9 @@ test_agy_unregistered_path_ignores_busy_until_the_dialog_is_answered
 test_agy_unregistered_path_without_a_dialog_fails_the_spawn
 test_agy_pre_trusted_path_that_never_turns_busy_fails_the_spawn
 test_agy_missing_binary_refuses_before_pane_creation
-test_agy_secondmate_is_refused
+test_agy_session_lock_recognizes_agy_only
+test_agy_trust_secondmate_home_mode
+test_agy_secondmate_spawn_succeeds_and_honors_no_server
+test_agy_supervision_instructions_and_hooks
+test_agy_remote_control_and_liveness_accept_agy
 test_agy_spawn_arms_no_busy_wiring
