@@ -37,7 +37,9 @@ concurrency:
 #
 # Runner posture: every Linux job runs on standard GitHub-hosted ubuntu-latest
 # runners and macos-stock-bash runs on macos-latest (no self-hosted or larger
-# paid runner classes). Behavior test jobs check out with fetch-depth: 0 so
+# paid runner classes). The repository is public, so these standard runners
+# bill no minutes, while a self-hosted runner would expose its machine to code
+# from fork pull requests. Behavior test jobs check out with fetch-depth: 0 so
 # the spawn lineage gate (bin/fm-role-lib.sh) sees the checkout's real root
 # commits; tests-portable-parallel-1 also carries a tripwire asserting full
 # history before its suites run.
