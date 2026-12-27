@@ -1,0 +1,20 @@
+# Jobs of the latest successful PR CI run on the repo (run 46744746872, head 1fbd8e14, before this change)
+Behavior portable parallel 2	success	self-hosted	rig-firstmate	Install tasks-axi=success
+Lint 1	success	self-hosted	rig-firstmate	
+Behavior portable parallel 1	success	self-hosted	rig-firstmate	Install tasks-axi=success; Install the Pi package for the Pi extension tests=success
+Behavior tests (Herdr)	success	ubuntu-latest	GitHub Actions 1000003144	
+Repo invariants	success	self-hosted	rig-firstmate	
+Lint 2	success	self-hosted	rig-firstmate	
+Behavior portable serial 10	success	ubuntu-latest	GitHub Actions 1000003141	Install tasks-axi for backlog-handoff delegation=success; Install the Pi package for the Pi extension tests=success
+Test coverage guard	success	self-hosted	rig-firstmate	
+Behavior portable serial 3	success	ubuntu-latest	GitHub Actions 1000003148	Install tasks-axi for backlog-handoff delegation=success; Install the Pi package for the Pi extension tests=success
+Behavior portable serial 5	success	ubuntu-latest	GitHub Actions 1000003143	Install tasks-axi for backlog-handoff delegation=success; Install the Pi package for the Pi extension tests=success
+Behavior portable serial 2	success	ubuntu-latest	GitHub Actions 1000003150	Install tasks-axi for backlog-handoff delegation=success; Install the Pi package for the Pi extension tests=success
+Behavior portable serial 6	success	ubuntu-latest	GitHub Actions 1000003146	Install tasks-axi for backlog-handoff delegation=success; Install the Pi package for the Pi extension tests=success
+Behavior portable serial 4	success	ubuntu-latest	GitHub Actions 1000003145	Install tasks-axi for backlog-handoff delegation=success; Install the Pi package for the Pi extension tests=success
+Behavior portable serial 8	success	ubuntu-latest	GitHub Actions 1000003149	Install tasks-axi for backlog-handoff delegation=success; Install the Pi package for the Pi extension tests=success
+Behavior portable serial 9	success	ubuntu-latest	GitHub Actions 1000003151	Install tasks-axi for backlog-handoff delegation=success; Install the Pi package for the Pi extension tests=success
+Behavior portable serial 1	success	ubuntu-latest	GitHub Actions 1000003147	Install tasks-axi for backlog-handoff delegation=success; Install the Pi package for the Pi extension tests=success
+Behavior portable serial 7	success	ubuntu-latest	GitHub Actions 1000003142	Install tasks-axi for backlog-handoff delegation=success; Install the Pi package for the Pi extension tests=success
+Stock macOS Bash snapshot compatibility	skipped	macos-latest		
+Behavior timing aggregate	success	self-hosted	rig-firstmate	

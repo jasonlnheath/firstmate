@@ -1,0 +1,11 @@
+== jobs that no longer request fetch-depth: 0, driven on a depth-1 checkout ==
+
+### test-coverage :: Prove complete regression partition  (checkout: depth1, shallow=true)
+FM_TEST_COVERAGE ok total=305 parallel=26 parallel_max_ms=814249 parallel_imbalance_ms=552 parallel_unhinted=0 serial=263 serial_shards=10 serial_unhinted=33 serial_max_ms=1192918 serial_budget_ms=1200000 herdr=16
+### exit=0
+
+### invariants :: Compatibility pointers must stay intact  (checkout: depth1, shallow=true)
+### exit=0
+
+### invariants :: Personal fleet paths must not be tracked  (checkout: depth1, shallow=true)
+### exit=0

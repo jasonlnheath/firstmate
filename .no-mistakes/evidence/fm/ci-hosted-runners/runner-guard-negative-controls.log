@@ -1,0 +1,29 @@
+unmodified target                                              expect=pass got=pass OK
+base ci.yml (before the change)                                expect=fail got=fail OK
+      not ok - these workflow jobs do not target a standard GitHub-hosted runner:
+      ci.yml:lint	"self-hosted"	bad
+      ci.yml:test-coverage	"self-hosted"	bad
+      ci.yml:tests-portable-parallel-1	"self-hosted"	bad
+      ci.yml:tests-portable-parallel-2	"self-hosted"	bad
+lint back on self-hosted                                       expect=fail got=fail OK
+      not ok - these workflow jobs do not target a standard GitHub-hosted runner:
+      ci.yml:lint	"self-hosted"	bad
+invariants on [self-hosted, rig] label list                    expect=fail got=fail OK
+      not ok - these workflow jobs do not target a standard GitHub-hosted runner:
+      ci.yml:invariants	["self-hosted", "Linux", "X64", "rig"]	bad
+test-coverage on custom label only                             expect=fail got=fail OK
+      not ok - these workflow jobs do not target a standard GitHub-hosted runner:
+      ci.yml:test-coverage	"rig"	bad
+larger paid runner class                                       expect=fail got=fail OK
+      not ok - these workflow jobs do not target a standard GitHub-hosted runner:
+      ci.yml:tests-herdr	"ubuntu-latest-16-cores"	bad
+runner chosen by repo variable expression                      expect=fail got=fail OK
+      not ok - these workflow jobs do not target a standard GitHub-hosted runner:
+      ci.yml:tests-portable-parallel-2	"${{ vars.FM_RUNNER }}"	bad
+other workflow file moved to self-hosted                       expect=fail got=fail OK
+      not ok - these workflow jobs do not target a standard GitHub-hosted runner:
+      no-mistakes-required.yml:check	"self-hosted"	bad
+behavior job checkout loses fetch-depth: 0                     expect=fail got=fail OK
+      not ok - these behavior test checkout steps would leave the checkout shallow:
+      tests-portable-serial: (unnamed checkout) fetch-depth=nil
+new .yaml (not .yml) workflow on self-hosted [gap probe]       expect=fail got=pass UNEXPECTED

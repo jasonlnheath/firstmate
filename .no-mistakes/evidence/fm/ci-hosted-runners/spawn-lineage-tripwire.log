@@ -1,0 +1,8 @@
+== spawn-lineage tripwire (parallel shard 1), verbatim from ci.yml ==
+
+### tests-portable-parallel-1 :: Assert full history for the spawn lineage gate  (checkout: depth1, shallow=true)
+::error::the runner checkout is shallow; the spawn lineage gate would refuse spawns. Behavior test jobs must check out with fetch-depth: 0.
+### exit=1
+
+### tests-portable-parallel-1 :: Assert full history for the spawn lineage gate  (checkout: depth0, shallow=false)
+### exit=0

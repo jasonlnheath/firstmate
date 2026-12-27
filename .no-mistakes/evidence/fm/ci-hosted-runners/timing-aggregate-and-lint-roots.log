@@ -1,0 +1,40 @@
+== timing aggregate on a depth-1 checkout, fed real per-lane timing JSON ==
+FM_TEST_END 2026-12-27T00:20:37Z tests/fm-ci-workflow.test.sh exit=0 duration_ms=3399 gate_skip=false
+FM_TEST_SUMMARY total=1 failed=0 skipped_gate=0 duration_ms=3431
+FM_TEST_SUMMARY_FAMILY family=unclassified count=1 duration_ms=3399 failed=0
+FM_TEST_SLOWEST rank=1 script=tests/fm-ci-workflow.test.sh duration_ms=3399
+fm-test-run: wrote timing artifact: /tmp/fm-ci-verify-01MATDM4/runner-temp/fm-test-aggregate/fm-test-timing-sample.json
+
+### tests-timing-aggregate :: Build aggregate timing summary  (checkout: depth1, shallow=true)
+FM_TEST_AGGREGATE lanes=1 total=1 failed=0 skipped_gate=0 critical_path_duration_ms=3431
+### exit=0
+-rw-r--r-- 1 jason jason 1279 Dec 26 19:20 /tmp/fm-ci-verify-01MATDM4/runner-temp/fm-test/fm-test-timing-aggregate.json
+{
+  "kind": "aggregate",
+  "lanes": [
+    {
+      "finished_at": "2026-12-27T00:20:37Z",
+      "path": "/tmp/fm-ci-verify-01MATDM4/runner-temp/fm-test-aggregate/fm-test-timing-sample.json",
+      "run_id": "fm-test-run-1798330833884-1783553",
+      "selection": "scripts;jobs=1",
+      "started_at": "2026-12-27T00:20:33Z",
+      "summary": {
+        "duration_ms": 3431,
+        "failed": 0,
+        "skipped_gate": 0,
+        "total": 1
+      }
+    }
+  ],
+  "scripts": [
+    {
+      "duration_ms": 3399,
+      "exit": 0,
+      "expected_gate_skip": "none",
+      "family": "unclassified",
+      "gate_skip": false,
+      "gate_skip_reason": "",
+      "lane_run_id": "fm-test-run-1798330833884-17835
+== lint root selection (no lint run): shallow vs full ==
+depth1=72dc037a6c7c84573df83081b84efcd235da3d3ac840ab215f90ccc95fb1fdaa  -
+depth0=72dc037a6c7c84573df83081b84efcd235da3d3ac840ab215f90ccc95fb1fdaa  -
