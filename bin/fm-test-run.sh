@@ -967,8 +967,9 @@ portable_serial_unhinted() {
   portable_serial_weight_hints | awk 'NF { print $1 }' | LC_ALL=C sort -u >"$tmp/hinted"
   list_portable_serial | LC_ALL=C sort -u >"$tmp/serial"
   # comm verifies sortedness under the ambient collation, so it must see the
-  # same LC_ALL=C order the sort calls produce; a UTF-8 locale (the rig runner
-  # session) otherwise rejects the C-sorted input and fails the guard.
+  # same LC_ALL=C order the sort calls produce; a UTF-8 locale (for example,
+  # a desktop shell or systemd user session) otherwise rejects the C-sorted
+  # input and fails the guard.
   LC_ALL=C comm -23 "$tmp/serial" "$tmp/hinted"
   rm -rf "$tmp"
 }

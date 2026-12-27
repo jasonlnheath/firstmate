@@ -1128,10 +1128,10 @@ test_e2e_background_session_keeps_its_lock_across_a_recycled_chain() {
   # the front-end that holds the lock stays alive.
   kill -TERM "$daemon"
   # Orphans go to init on classic hosts, but to the nearest ancestor subreaper
-  # where one exists: this repo's own rig runner is a systemd --user service,
-  # and its user manager is a subreaper, so a rig orphan's parent is the user
-  # manager pid, never 1. Accept either root so the assertion keeps testing the
-  # daemon's death and the pty-host's survival, not the host's subreaper menu.
+  # where one exists: under a systemd --user service, for example, the user
+  # manager is a subreaper, so an orphan's parent is the user manager pid,
+  # never 1. Accept either root so the assertion keeps testing the daemon's
+  # death and the pty-host's survival, not the host's subreaper menu.
   i=0
   while [ "$i" -lt 200 ] && { kill -0 "$daemon" 2>/dev/null || [ "$(ps -o ppid= -p "$ptyhost" 2>/dev/null | tr -d ' ')" = "$daemon" ]; }; do
     sleep 0.05

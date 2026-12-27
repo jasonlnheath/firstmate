@@ -463,30 +463,51 @@ RUBY
   pass "CI matrices cover every executable serial lane and canonical lint root exactly once"
 }
 
-# --- shared rig workspace -----------------------------------------------
+# --- hosted runners and checkout depth ----------------------------------
 #
-# Every job on the rig runner checks out the same persistent workspace
-# directory, so a checkout that leaves that workspace shallow silently breaks
-# the next job's spawn lineage gate (bin/fm-role-lib.sh needs the checkout's
-# real root commits). The contract: every actions/checkout step of a
-# self-hosted job fetches full history.
-test_self_hosted_checkouts_fetch_full_history() {
+# Every workflow job runs on a standard GitHub-hosted runner (never
+# self-hosted, and never a larger or paid runner class).
+test_workflow_jobs_use_standard_github_hosted_runners() {
+  local reported bad
+  reported=$(ruby -ryaml -e '
+allowed = %w[ubuntu-latest macos-latest windows-latest]
+ARGV.each do |path|
+  file = File.basename(path)
+  YAML.load_file(path).fetch("jobs").each do |name, job|
+    runs_on = job["runs-on"]
+    ok = runs_on.is_a?(String) && allowed.include?(runs_on)
+    puts "#{file}:#{name}\t#{runs_on.inspect}\t#{ok ? "ok" : "bad"}"
+  end
+end
+' "$ROOT"/.github/workflows/*.yml) || fail "could not read runs-on declarations from .github/workflows/*.yml"
+  [ -n "$reported" ] || fail "no workflow jobs found under .github/workflows/"
+  bad=$(printf '%s\n' "$reported" | grep $'\tbad$' || true)
+  [ -z "$bad" ] \
+    || fail "these workflow jobs do not target a standard GitHub-hosted runner:"$'\n'"$bad"
+  pass "every workflow job targets a standard GitHub-hosted runner"
+}
+
+# Every behavior test job checks out full history so the spawn lineage gate
+# (bin/fm-role-lib.sh) always sees the checkout's real root commits.
+test_behavior_test_jobs_fetch_full_history() {
   local reported shallow
   reported=$(ruby -ryaml -e '
-YAML.load_file(ARGV[0]).fetch("jobs").each do |name, job|
-  next unless Array(job["runs-on"]).include?("self-hosted")
-  Array(job["steps"]).each do |step|
-    next unless step["uses"].to_s.start_with?("actions/checkout")
+behavior_jobs = %w[tests-portable-parallel-1 tests-portable-parallel-2 tests-portable-serial tests-herdr]
+jobs = YAML.load_file(ARGV[0]).fetch("jobs")
+behavior_jobs.each do |name|
+  job = jobs.fetch(name)
+  checkouts = Array(job["steps"]).select { |s| s["uses"].to_s.start_with?("actions/checkout") }
+  abort "#{name} has no actions/checkout step" if checkouts.empty?
+  checkouts.each do |step|
     depth = (step["with"] || {})["fetch-depth"]
     puts "#{name}: #{step["name"] || "(unnamed checkout)"} fetch-depth=#{depth.inspect}"
   end
 end
-' "$CI_WORKFLOW") || fail "could not read the self-hosted checkout steps from ci.yml"
-  [ -n "$reported" ] || fail "ci.yml has no self-hosted checkout steps to hold the shared-workspace invariant on"
+' "$CI_WORKFLOW") || fail "could not read the behavior job checkout steps from ci.yml"
   shallow=$(printf '%s\n' "$reported" | grep -v 'fetch-depth=0$' || true)
   [ -z "$shallow" ] \
-    || fail "these self-hosted checkout steps would leave the shared rig workspace shallow:"$'\n'"$shallow"
-  pass "every self-hosted checkout step fetches full history for the shared rig workspace"
+    || fail "these behavior test checkout steps would leave the checkout shallow:"$'\n'"$shallow"
+  pass "every behavior test job fetches full history for the spawn lineage gate"
 }
 
 # The Pi extension lanes grade the tree against one pinned Pi release and each
@@ -519,9 +540,9 @@ end
   pass "the Pi install steps share one pinned version and verify what they installed"
 }
 
-# The lane that runs the spawn-gated suites owns the tripwire for the shared
-# workspace: it must assert the checkout is full-depth before its suites, so a
-# shallow workspace fails loudly in the lane rather than deep inside
+# The lane that runs the spawn-gated suites owns the tripwire for the spawn
+# lineage gate: it must assert the checkout is full-depth before its suites, so
+# a shallow checkout fails loudly in the lane rather than deep inside
 # spawn-based suites.
 test_the_spawn_lineage_lane_asserts_full_history_before_its_suites() {
   local report assert_pos suites_pos
@@ -555,6 +576,7 @@ test_fast_tier_shares_one_short_tripwire
 test_normal_tier_shares_one_budget
 test_serial_tier_shares_one_budget_between_normal_and_heavy
 test_heavy_tier_keeps_a_step_tripwire_under_a_job_backstop
-test_self_hosted_checkouts_fetch_full_history
+test_workflow_jobs_use_standard_github_hosted_runners
+test_behavior_test_jobs_fetch_full_history
 test_pi_installs_share_one_pinned_and_verified_version
 test_the_spawn_lineage_lane_asserts_full_history_before_its_suites
