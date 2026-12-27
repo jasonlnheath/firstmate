@@ -1536,8 +1536,8 @@ test_memory_failure_retries_without_external_sources() {
   local -a modes=(0)
   # Mode 1 asserts the per-root peak-RSS record, which fm-lint.sh writes only
   # through /usr/bin/time (the same probe the product itself uses); hosts that
-  # can bound roots but cannot record RSS, like the rig's Arch runner, run the
-  # unbounded mode alone instead of failing the bounded assertions.
+  # can bound roots but cannot record RSS, like a minimal Arch host without GNU
+  # time, run the unbounded mode alone instead of failing the bounded assertions.
   if fm_lint_bounds_supported && [ -x /usr/bin/time ]; then
     require_bounds=1
     modes=(1 0)
