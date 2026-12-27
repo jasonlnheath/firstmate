@@ -1890,12 +1890,15 @@ fm_backend_herdr_launcher_identity() {  # <session>
 # labeled.
 #
 # Defense in depth on top of that gate (not the primary safety mechanism):
-# re-verify <seeded_tab_id> is still present, still carries label "1" (a
-# human could have renamed or repurposed it in the interim), and refuse to
-# close it if its pane hosts an actively working agent per herdr's own
-# agent-state detection (`agent get`) - belt-and-suspenders against any other
-# unforeseen path landing a live agent in a tab this function was about to
-# close.
+# re-verify <seeded_tab_id> still holds exactly one pane (a split tab was
+# repurposed in the interim), and refuse to close it if that pane hosts an
+# actively working agent per herdr's own agent-state detection (`agent get`) -
+# belt-and-suspenders against any other unforeseen path landing a live agent in
+# a tab this function was about to close.
+# The tab's label is deliberately not checked: a shell prompt hook in the seeded
+# pane can rename the default "1" before this runs (verified: Omarchy 4.6.1
+# renames it to the cwd basename on the first prompt), and herdr exposes nothing
+# that tells such a rename from a human's.
 #
 # Verified real-herdr behavior (not modeled by the canned-response fake-CLI
 # unit tests; modeled by make_herdr_statefake): closing a workspace's LAST
@@ -1905,14 +1908,14 @@ fm_backend_herdr_launcher_identity() {  # <session>
 # exists alongside it, never right after workspace creation - and this
 # function independently re-checks the tab count as a second layer.
 fm_backend_herdr_workspace_prune_seeded_default_tab() {  # <session> <workspace_id> <seeded_tab_id> [focus-preserving]
-  local session=$1 wsid=$2 tab_id=$3 close_mode=${4:-direct} tabs tab_count current_label pane_id agent_out agent_status
+  local session=$1 wsid=$2 tab_id=$3 close_mode=${4:-direct} tabs tab_count panes pane_id agent_out agent_status
   [ -n "$tab_id" ] || return 0
   tabs=$(fm_backend_herdr_cli "$session" tab list --workspace "$wsid" 2>/dev/null) || return 0
   tab_count=$(printf '%s' "$tabs" | jq -r '.result.tabs? // [] | length' 2>/dev/null)
   case "$tab_count" in ''|*[!0-9]*|0|1) return 0 ;; esac
-  current_label=$(printf '%s' "$tabs" | jq -r --arg t "$tab_id" '.result.tabs[]? | select(.tab_id == $t) | .label' 2>/dev/null)
-  [ "$current_label" = "1" ] || return 0
-  pane_id=$(fm_backend_herdr_pane_for_tab "$session" "$wsid" "$tab_id") || return 0
+  panes=$(fm_backend_herdr_cli "$session" pane list --workspace "$wsid" 2>/dev/null) || return 0
+  pane_id=$(printf '%s' "$panes" | jq -r --arg t "$tab_id" \
+    '[.result.panes[]? | select(.tab_id == $t) | .pane_id] | select(length == 1) | .[0]' 2>/dev/null)
   [ -n "$pane_id" ] || return 0
   agent_out=$(fm_backend_herdr_cli "$session" agent get "$pane_id" 2>/dev/null)
   agent_status=$(printf '%s' "$agent_out" | jq -r '.result.agent.agent_status // empty' 2>/dev/null)
