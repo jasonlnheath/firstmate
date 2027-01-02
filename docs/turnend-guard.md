@@ -262,6 +262,7 @@ Each enabled primary harness adapts its own turn-end mechanism to the shared gua
 | omp | `session_stop` in `.omp/extensions/fm-primary-turnend-guard.ts` | Blocking hook that compels one continuation |
 | Cursor | `stop` hook in `.cursor/hooks.json` | Cannot block, so it parks and returns at most one follow-up |
 | Grok | `Stop` hook in `.grok/hooks/fm-primary-turnend-guard.json` | Native blocking, or one legacy `grok --resume` fallback |
+| agy | `Stop` hook in `.agents/hooks.json` | Blocking hook that compels one continuation via `{"decision":"continue","reason":...}` |
 
 The registrations in detail:
 
@@ -294,6 +295,9 @@ The registrations in detail:
   The same marker guard carries every tracked `.claude/settings.json` entry whose event Grok already covers through its own `.grok/hooks/` registration, which is both `Stop` entries, the `SessionStart` entry, and the two `PreToolUse` Bash entries.
   `bin/fm-subagent-pretool-check.sh` is the one deliberate unguarded exception because no Grok registration covers the subagent-spawn event, recorded in [`subagent-guard.md`](subagent-guard.md) "Known residual gap".
   `tests/fm-turnend-guard.test.sh` pins that inventory so neither the guarded set nor the exception can change silently.
+- agy registers a `Stop` hook in `.agents/hooks.json` and delegates to `bin/fm-turnend-guard-agy.sh`.
+  It checks `continuationActive` (allowing the second stop after one forced continuation) and `terminationReason` (allowing `USER_CANCELED`, `ERROR`, `MAX_INVOCATIONS`, `MAX_FORCED_INVOCATIONS`, and `MAX_TOKEN_BUDGET_EXCEEDED`), then calls `bin/fm-turnend-guard.sh` and translates exit 2 into `{"decision":"continue","reason":...}` on stdout with exit 0.
+  agy does not load `.claude/settings.json`, so Claude's Stop entries do not fire under agy.
 - pi-code, Pi's Claude-hook compatibility extension, also loads `<project>/.claude/settings.json` and has no `asyncRewake`, so it awaits every Stop hook it delivers.
   `bin/fm-claude-stop-autoarm.sh` therefore stands down on a pi-code-delivered payload.
   Otherwise its foreground arm would run synchronously and hold Pi's turn open for the declared multi-hour timeout, exactly the wedge Cursor and grok 1.0.0 would produce (issue #3343).

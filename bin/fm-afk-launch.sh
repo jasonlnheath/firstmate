@@ -19,13 +19,16 @@
 # On Pi and pi-signed the entry ENDS there: the away daemon is no longer launched
 # on Pi, the ordinary supervision session keeps running in both postures, and
 # `start` refuses on those harnesses. The same holds for away mode (not quiet
-# mode) on a claude, cursor, opencode, omp, grok, or codex primary whose home
+# mode) on a claude, cursor, opencode, omp, grok, codex, or agy primary whose home
 # runs the supervision host (fm_supervision_host_enabled: by default on
 # Claude, by config/supervision-host elsewhere), where the host runs the away
 # session; `enter` there adds one line when the host has no
 # engine, because every away wake then reaches main. Every other harness still
 # runs the daemon for now, so `start` and `start-native` require the record
 # `enter` wrote before they launch the daemon.
+# The daemon cannot deliver to an agy primary (its composer never reads empty),
+# so `enter`, `start`, and `start-native` refuse agy wherever the daemon would be
+# needed: quiet mode, and away mode on a home that does not run the host.
 # QUIET MODE on a home that runs the supervision host needs nothing
 # where the attended host runs (docs/supervision-host.md "Quiet mode"): its
 # primary is attended-ready (fm_supervision_host_attended_ready: engine, tools,
@@ -239,7 +242,7 @@ fm_afk_launch_primary_harness() {
 # home runs it (docs/supervision-host.md).
 fm_afk_launch_host_primary() {  # <harness>
   case "$1" in
-    claude|cursor|opencode|omp|grok|codex) return 0 ;;
+    claude|cursor|opencode|omp|grok|codex|agy) return 0 ;;
   esac
   return 1
 }
@@ -296,6 +299,7 @@ fm_afk_launch_quiet_check() {
     return 2
   fi
   if [ "$rc" -ne 0 ]; then
+    ! fm_afk_launch_agy_daemon_refused "$(fm_afk_launch_primary_harness)" quiet || return 1
     [ -z "$FM_AFK_LAUNCH_QUIET_WHY" ] \
       || printf 'Quiet mode is not already the ordinary posture on this home, because %s, so every attended wake reaches this conversation; quiet mode enters through the quiet daemon instead.\n' "$FM_AFK_LAUNCH_QUIET_WHY"
     return 1
@@ -310,6 +314,12 @@ fm_afk_launch_quiet_check() {
     return 0
   fi
   printf 'Quiet mode needs nothing on this home: the ordinary supervision session already handles the wakes it can while the captain is present, never opens a turn here for a routine outcome, and hands this conversation only what needs it; no daemon and no away record are used.\n'
+}
+
+fm_afk_launch_agy_daemon_refused() {  # <harness> <mode>
+  [ "$1" = agy ] || return 1
+  [ "$2" = quiet ] || ! fm_supervision_host_enabled "${FM_CONFIG_OVERRIDE:-$FM_HOME/config}" agy || return 1
+  fm_afk_launch_log "the away daemon cannot deliver to an agy primary (its composer never reads empty): quiet mode is refused on agy, and away mode needs a home that runs the supervision host (docs/supervision-host.md)"
 }
 
 # The away daemon is no longer launched on Pi, nor for away mode on a primary
@@ -327,12 +337,13 @@ fm_afk_launch_daemon_allowed() {
       fm_afk_launch_log "the away daemon is no longer launched on $harness; the away-posture record is the posture there (run bin/fm-afk-launch.sh enter and stop)"
       return 1 ;;
   esac
-  fm_afk_launch_host_primary "$harness" || return 0
-  fm_supervision_host_enabled "${FM_CONFIG_OVERRIDE:-$FM_HOME/config}" "$harness" || return 0
   mode=$(fm_afk_launch_requested_mode)
   if [ -z "$mode" ] && [ -f "$FM_AFK_LAUNCH_STATE/.afk" ]; then
     mode=$(head -n 1 "$FM_AFK_LAUNCH_STATE/.afk" 2>/dev/null || true)
   fi
+  ! fm_afk_launch_agy_daemon_refused "$harness" "$mode" || return 1
+  fm_afk_launch_host_primary "$harness" || return 0
+  fm_supervision_host_enabled "${FM_CONFIG_OVERRIDE:-$FM_HOME/config}" "$harness" || return 0
   [ "$mode" != quiet ] || return 0
   fm_afk_launch_log "the away daemon is not launched on this $harness home, which runs the supervision host (docs/supervision-host.md); the away-posture record is the posture here (run bin/fm-afk-launch.sh enter and stop)"
   return 1
@@ -387,6 +398,7 @@ fm_afk_launch_enter() {
         return 3 ;;
     esac
   fi
+  ! fm_afk_launch_agy_daemon_refused "$(fm_afk_launch_primary_harness)" "${FM_AFK_MODE:-away}" || return 1
   "$FM_AFK_CONTRACT_CMD" enter "$@" || return
   fm_afk_launch_host_engine_note
 }

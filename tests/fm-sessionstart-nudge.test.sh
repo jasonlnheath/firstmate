@@ -228,11 +228,18 @@ run_hook() {  # <root> [args...]
     FM_GATE_REFUSE_BYPASS=0 FM_ROOT_OVERRIDE="$root" FM_HOME="$root" PATH="$RUN_PATH" "$RUN" "$@"
 }
 
-run_hook_pi() {  # <root> [args...]
-  local root=$1
+# Run a command block under one shared `pi` fixture process so its startup and
+# follow-up clear/compact/resume hooks share one `pi` lock-holder ancestor (and
+# never inherit the outer file-level `codex` fixture as their nearest harness).
+with_pi_fixture() {  # <script-body> [args...]
+  local body=$1 pi_dir rc
   shift
-  env -u CLAUDECODE -u GROK_AGENT PI_CODING_AGENT=true FM_PI_HARNESS=pi \
-    FM_GATE_REFUSE_BYPASS=0 FM_ROOT_OVERRIDE="$root" FM_HOME="$root" PATH="$RUN_PATH" "$RUN" "$@"
+  pi_dir=$(mktemp -d "$TMP_ROOT/pi-fixture.XXXXXX") || return 1
+  ln -s /bin/bash "$pi_dir/pi" || { rm -rf "$pi_dir"; return 1; }
+  "$pi_dir/pi" -c "$body" _ "$@"
+  rc=$?
+  rm -rf "$pi_dir"
+  return "$rc"
 }
 
 # Every run-tier assertion keys off the digest banner, which fm-session-start.sh
@@ -278,15 +285,32 @@ test_run_rebuild_forwards_source_to_drifted_instruction_refresh() {
   local root="$TMP_ROOT/run-instruction-refresh" baseline compact_out clear_out resume_out
   make_run_primary "$root"
   printf '%s\n' 'RUN_TIER_AGENTS=original' > "$root/AGENTS.md"
-  run_hook_pi "$root" --source startup </dev/null >/dev/null
+  # Run all four hooks under one `pi` fixture ancestor so lock ownership and
+  # harness detection both belong to Pi rather than the outer `codex` wrapper.
+  # shellcheck disable=SC2016 # Expand inside the pi fixture shell, not this parent.
+  with_pi_fixture '
+    root=$1 run=$2 run_path=$3
+    env -u CLAUDECODE -u GROK_AGENT PI_CODING_AGENT=true FM_PI_HARNESS=pi \
+      FM_GATE_REFUSE_BYPASS=0 FM_ROOT_OVERRIDE="$root" FM_HOME="$root" PATH="$run_path" \
+      "$run" --source startup </dev/null >/dev/null
+    cp "$root/state/.session-start-agents-baseline" "$root/state/.baseline-snap" 2>/dev/null || true
+    printf "%s\n" "RUN_TIER_AGENTS=updated" > "$root/AGENTS.md"
+    env -u CLAUDECODE -u GROK_AGENT PI_CODING_AGENT=true FM_PI_HARNESS=pi \
+      FM_GATE_REFUSE_BYPASS=0 FM_ROOT_OVERRIDE="$root" FM_HOME="$root" PATH="$run_path" \
+      "$run" --source compact </dev/null > "$root/state/.compact-out"
+    env -u CLAUDECODE -u GROK_AGENT PI_CODING_AGENT=true FM_PI_HARNESS=pi \
+      FM_GATE_REFUSE_BYPASS=0 FM_ROOT_OVERRIDE="$root" FM_HOME="$root" PATH="$run_path" \
+      "$run" --source clear </dev/null > "$root/state/.clear-out"
+    env -u CLAUDECODE -u GROK_AGENT PI_CODING_AGENT=true FM_PI_HARNESS=pi \
+      FM_GATE_REFUSE_BYPASS=0 FM_ROOT_OVERRIDE="$root" FM_HOME="$root" PATH="$run_path" \
+      "$run" --source resume </dev/null > "$root/state/.resume-out"
+  ' "$root" "$RUN" "$RUN_PATH"
   assert_present "$root/state/.session-start-agents-baseline" \
     "run-tier startup did not record an instruction baseline"
-  baseline=$(cat "$root/state/.session-start-agents-baseline")
-
-  printf '%s\n' 'RUN_TIER_AGENTS=updated' > "$root/AGENTS.md"
-  compact_out=$(run_hook_pi "$root" --source compact </dev/null)
-  clear_out=$(run_hook_pi "$root" --source clear </dev/null)
-  resume_out=$(run_hook_pi "$root" --source resume </dev/null)
+  baseline=$(cat "$root/state/.baseline-snap")
+  compact_out=$(cat "$root/state/.compact-out")
+  clear_out=$(cat "$root/state/.clear-out")
+  resume_out=$(cat "$root/state/.resume-out")
 
   assert_contains "$compact_out" "RUN_TIER_AGENTS=updated" \
     "the compact run wrapper did not forward its source to instruction refresh"
@@ -305,7 +329,13 @@ test_run_compact_without_completion_refreshes_before_finishing_startup() {
   make_run_primary "$root"
   printf '%s\n' 'INCOMPLETE_START_AGENTS=current' > "$root/AGENTS.md"
 
-  out=$(run_hook_pi "$root" --source compact </dev/null) || status=$?
+  # shellcheck disable=SC2016 # Expand inside the pi fixture shell, not this parent.
+  out=$(with_pi_fixture '
+    root=$1 run=$2 run_path=$3
+    env -u CLAUDECODE -u GROK_AGENT PI_CODING_AGENT=true FM_PI_HARNESS=pi \
+      FM_GATE_REFUSE_BYPASS=0 FM_ROOT_OVERRIDE="$root" FM_HOME="$root" PATH="$run_path" \
+      "$run" --source compact </dev/null
+  ' "$root" "$RUN" "$RUN_PATH") || status=$?
   expect_code 0 "$status" "run wrapper compact without completion proof"
   assert_contains "$out" "$FULL_BANNER$root" \
     "compact skipped full startup when no completed startup could be proven"

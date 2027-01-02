@@ -20,7 +20,7 @@ In this document, an arm is one run of `bin/fm-watch-arm.sh`, which starts a wat
 ## Ownership
 
 On Pi, omp, OpenCode, Cursor, and Claude primaries, one component owns re-arming the watcher.
-Codex and Grok keep their own protocols; see [Manual recovery and other harnesses](#manual-recovery-and-other-harnesses).
+Codex, Grok, and agy keep their own protocols; see [Manual recovery and other harnesses](#manual-recovery-and-other-harnesses).
 
 | Harness | Re-arm owner |
 | --- | --- |
@@ -216,7 +216,7 @@ When the host instead hands the accepted close back to main and leaves that succ
 - A genuine auto-arm failure describes the automatic mechanism as broken and never directs a routine manual background arm.
 - Terminal arm-output classification (`started`, `attached`, or `FAILED`) remains defense in depth for the manual recovery path.
 - Codex retains its bounded foreground checkpoint protocol.
-- Grok retains its tracked background-task notification protocol.
+- Grok and agy retain their tracked background-task notification protocols.
 
 No adapter starts a replacement with a fire-and-forget shell `&` from a model command.
 The Claude hook's detached handling successor is launched by the hook itself, which waits for the successor's status line before it exits.
@@ -554,7 +554,7 @@ The other harnesses rely on these mechanisms:
 - Claude normally depends on the Stop `asyncRewake` rewake.
   The host's opt-in [acknowledged hand-back](supervision-host.md#acknowledged-hand-back) adds guarded tmux retries when that continuation is lost.
 - Cursor depends on its awaited stop-hook park.
-- Grok retains native background-completion notifications.
+- Grok and agy retain native background-completion notifications.
 - Codex retains bounded foreground checkpoints.
 
 [`verification/supervision.md`](verification/supervision.md#watcher-continuity) records the current cross-harness live evidence, the dated Stop-owned Claude auto-arm results, and exact opt-in commands.
