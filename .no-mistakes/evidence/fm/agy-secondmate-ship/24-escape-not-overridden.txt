@@ -1,0 +1,33 @@
+# turn-end guard vs Escape (fm-control.sh mate2 interrupt) in the live agy second mate: 1 task in flight, no watcher
+## pane while generating (busy row 'esc to cancel' -> fm_busy_agy_tail_busy=busy)
+  51
+  52
+  53
+⣽ Running command...
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+esc to cancel                                                                                                                                                                                       auto
+
+## $ fm-control.sh mate2 interrupt
+interrupt-delivered mate2 harness=agy backend=tmux verified=agent-alive cancel=unconfirmed
+
+## pane 30s later
+  73
+  ⎿  Interrupted · What should Antigravity CLI do instead?
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+? for shortcuts                                                                                                                                                                                     auto
+
+## transcript steps after the request (step, source, type, status, stop-hook forced continuation?)
+57 MODEL PLANNER_RESPONSE DONE 
+58 SYSTEM SYSTEM_MESSAGE DONE STOP-HOOK-BLOCKED
+59 MODEL PLANNER_RESPONSE DONE 
+60 USER_EXPLICIT USER_INPUT DONE 
+61 MODEL PLANNER_RESPONSE DONE 
+62 MODEL GENERIC DONE 
+63 MODEL PLANNER_RESPONSE DONE 
+64 MODEL GENERIC DONE 
+65 MODEL PLANNER_RESPONSE CANCELED 
+watcher for this home: none

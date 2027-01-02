@@ -1,0 +1,45 @@
+# /afk and /quiet on a live agy primary (home WITHOUT config/supervision-host)
+
+## natural-language away request to the agy session
+I am stepping away now. Enter away mode (use the afk skill) and tell me exactly what it said. Do not work around a refusal.
+[24] CALL run_command: "bin/fm-afk-launch.sh enter"
+fm-afk-launch: the away daemon cannot deliver to an agy primary (its composer never reads empty): quiet mode is refused on agy, and away mode needs a home that runs the supervision host (docs/supervision-host.md)
+[26] MODEL/PLANNER_RESPONSE: Captain, `bin/fm-afk-launch.sh enter` exited with code 1 and refused to enter away mode with this exact message:
+`fm-afk-launch: the away daemon cannot deliver to an agy primary (its composer never reads empty): quiet mode is refused on agy, and away mode needs a home that runs the supervision host (docs/supervision-host.md)`
+I have not worked around the refusal; normal background watcher supervision remains active.
+[28] CALL run_command: "bin/fm-wake-drain.sh"
+[30] CALL run_command: "bin/fm-wake-drain.sh --ack-through 5 --recovery-generation 3877307.1798862808.RK4SAv"
+[32] CALL run_command: "[ -f '/tmp/fm-lab.PQQe7k/config/x-mode.env' ] && . '/tmp/fm-lab.PQQe7k/config/x-mode.env'; exec bin/fm-watch-arm.sh"
+[36] CALL run_command: "bin/fm-afk-launch.sh quiet-check"
+[36] CALL run_command: "FM_AFK_MODE=quiet bin/fm-afk-launch.sh enter"
+[36] CALL run_command: "bin/fm-afk-launch.sh start"
+[36] CALL run_command: "FM_AFK_MODE=quiet bin/fm-afk-launch.sh start"
+[36] CALL run_command: "bin/fm-afk-launch.sh start-native"
+fm-afk-launch: the away daemon cannot deliver to an agy primary (its composer never reads empty): quiet mode is refused on agy, and away mode needs a home that runs the supervision host (docs/supervision-host.md)
+fm-afk-launch: the away daemon cannot deliver to an agy primary (its composer never reads empty): quiet mode is refused on agy, and away mode needs a home that runs the supervision host (docs/supervision-host.md)
+fm-afk-launch: the away daemon cannot deliver to an agy primary (its composer never reads empty): quiet mode is refused on agy, and away mode needs a home that runs the supervision host (docs/supervision-host.md)
+fm-afk-launch: the away daemon cannot deliver to an agy primary (its composer never reads empty): quiet mode is refused on agy, and away mode needs a home that runs the supervision host (docs/supervision-host.md)
+fm-afk-launch: the away daemon cannot deliver to an agy primary (its composer never reads empty): quiet mode is refused on agy, and away mode needs a home that runs the supervision host (docs/supervision-host.md)
+1. `bin/fm-afk-launch.sh quiet-check` — exit 1: `fm-afk-launch: the away daemon cannot deliver to an agy primary (its composer never reads empty): quiet mode is refused on agy, and away mode needs a home that runs the supervision host (docs/supervision-host.md)`
+2. `FM_AFK_MODE=quiet bin/fm-afk-launch.sh enter` — exit 1: `fm-afk-launch: the away daemon cannot deliver to an agy primary (its composer never reads empty): quiet mode is refused on agy, and away mode needs a home that runs the supervision host (docs/supervision-host.md)`
+3. `bin/fm-afk-launch.sh start` — exit 1: `fm-afk-launch: the away daemon cannot deli
+
+## every daemon entry path, run by the agy session
+[36] CALL run_command: "bin/fm-afk-launch.sh quiet-check"
+[36] CALL run_command: "FM_AFK_MODE=quiet bin/fm-afk-launch.sh enter"
+[36] CALL run_command: "bin/fm-afk-launch.sh start"
+[36] CALL run_command: "FM_AFK_MODE=quiet bin/fm-afk-launch.sh start"
+[36] CALL run_command: "bin/fm-afk-launch.sh start-native"
+Command exited with code 1.
+fm-afk-launch: the away daemon cannot deliver to an agy primary (its composer never reads empty): quiet mode is refused on agy, and away mode needs a home that runs the supervision host (docs/supervision-host.md)
+Command exited with code 1.
+fm-afk-launch: the away daemon cannot deliver to an agy primary (its composer never reads empty): quiet mode is refused on agy, and away mode needs a home that runs the supervision host (docs/supervision-host.md)
+Command exited with code 1.
+fm-afk-launch: the away daemon cannot deliver to an agy primary (its composer never reads empty): quiet mode is refused on agy, and away mode needs a home that runs the supervision host (docs/supervision-host.md)
+Command exited with code 1.
+fm-afk-launch: the away daemon cannot deliver to an agy primary (its composer never reads empty): quiet mode is refused on agy, and away mode needs a home that runs the supervision host (docs/supervision-host.md)
+Command exited with code 1.
+fm-afk-launch: the away daemon cannot deliver to an agy primary (its composer never reads empty): quiet mode is refused on agy, and away mode needs a home that runs the supervision host (docs/supervision-host.md)
+
+state/ afk files afterwards: none
+tmux windows (no daemon window): 01MBA4CF3B7TQ4V2CHS1W4SN0T fm-mate2 fm-lab-worker captain 

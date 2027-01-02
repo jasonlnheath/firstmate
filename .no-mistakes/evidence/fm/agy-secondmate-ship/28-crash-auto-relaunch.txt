@@ -1,0 +1,26 @@
+# crashed agy second mate: SIGKILL of mate2's agy (pid 3612488) at 23:17:49; the running agy primary's supervision (watcher) relaunched it
+new lock pid in the mate home: 59499
+  59499 /usr/bin/agy --no-server --prompt-interactive ⁣FIRSTMATE_OP: v1 launch-brief: You 
+
+1798863529	pass-through	attended	no verified dialog mirror for agy	check: secondmate mate2 auto-relaunched after confirmed agent absence on existing endpoint (backend=tmux)
+
+## primary agy session receives the wake
+[73] CALL run_command: "bin/fm-wake-drain.sh"
+[75] CALL run_command: "bin/fm-wake-drain.sh --ack-through 10 --recovery-generation 30774.1798863492.KDjllP"
+[77] CALL run_command: "[ -f '/tmp/fm-lab.PQQe7k/config/x-mode.env' ] && . '/tmp/fm-lab.PQQe7k/config/x-mode.env'; exec bin/fm-supervision-host.sh park"
+[79] MODEL/PLANNER_RESPONSE: Captain, `crew1` raised a `stale` wake after already reporting `done`; I have drained and acknowledged the wake and re-armed `bin/fm-supervision-host.sh park`.
+[81] CALL run_command: "bin/fm-wake-drain.sh"
+1798863528	11	check	secondmate-relaunch-mate2-1798863524	check: secondmate mate2 auto-relaunched after confirmed agent absence on existing endpoint (backend=tmux)
+[83] CALL run_command: "bin/fm-wake-drain.sh --ack-through 11 --recovery-generation 49264.1798863528.AmLi6f"
+[85] CALL run_command: "[ -f '/tmp/fm-lab.PQQe7k/config/x-mode.env' ] && . '/tmp/fm-lab.PQQe7k/config/x-mode.env'; exec bin/fm-supervision-host.sh park"
+[87] MODEL/PLANNER_RESPONSE: Captain, `mate2` was auto-relaunched on its existing tmux endpoint after confirmed agent absence; I have drained and acknowledged the wake and re-armed `bin/fm-supervision-host.sh park`.
+
+## relaunched mate pane
+● Explored 3 files (session-start-recovery/SKILL.md, scout-completion/SKILL.md, captain-hold-lifecycle/SKILL.md)
+● Ran 3 commands (+2 · bin/fm-wake-drain.sh --ack-through 0 --recovery-generation 3935731.1798863469.R42MFc)
+○ Running ([ -f '/tmp/fm-sm.DzfR4r/mate2/config/x-mode.env' ] && . '/tmp/fm-sm.DzfR4r/mate2/config/x-mode.env'; exec bin/fm-watch-arm.sh) (ctrl+o to expand)
+▸ Thought for 4s, 210 tokens
+  On deck and standing by, captain. Session start reconciled, startup network checks passed cleanly, and the supervision watcher is armed; awaiting routed work.
+ How's the CLI experience so far? Help us improve:
+ [1] Good  [2] Fine  [3] Bad  [0] Skip
+? for shortcuts                                                                                                                                                               auto · Gemini Neon · high 

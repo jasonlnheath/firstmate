@@ -1,0 +1,88 @@
+# agy second mate woken by a worker status event (tmux lab), formatted from agy's own transcript
+[18] SYSTEM/SYSTEM_MESSAGE: The following is a <SYSTEM_MESSAGE> not actually sent by the user. It is provided by the system as important information to pay attention to.
+
+<SYSTEM_MESSAGE>
+[Message] timestamp=2027-01-02T03:55:37Z sender=ced72fd9-29e7-4aea-898d-40f4a1c7a8ca/task-5 priority=MESSAGE_PRIORITY_HIGH content=Task id "ced72fd9-29e7-4aea-898d-40f4a1c7a8ca/task-5" finished with result:
+Duration: 2m17s
+Command exited with code 0.
+
+Command output:
+watcher: started pid=3622056 (beacon fresh)
+signal: /tmp/fm-sm.DzfR4r/m
+[19] CALL run_command: "bin/fm-wake-drain.sh"
+[20] MODEL/GENERIC: Created At: 2027-01-01T22:55:41-05:00
+Completed At: 2027-01-01T22:55:42-05:00
+Command exited with code 0.
+
+Command output:
+1798862137	2	signal	lab-worker.status	signal: /tmp/fm-sm.DzfR4r/mate2/state/lab-worker.status
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 3622056.1798862137.noUci4
+wake annotation: latest wake-EVENT observed at drain, not current state: lab-worker.status: done [at=1798862103]: LAB-WIDGET built and verified by stand-in lab-worker
+STATUS OUTCOME BACKSTOP (newest captain-facing task event has no covering branch outcome):
+lab-worker done [at=1798862103]: LAB-WIDGET built and verified by stand-in lab-worker
+●
+[21] CALL run_command: "ls -la state/; [ -f state/lab-worker.meta ] && cat state/lab-worker.meta; tail -n 10 /tmp/fm-lab.PQQe7k/state/mate2.status"
+[22] MODEL/GENERIC: Created At: 2027-01-01T22:55:45-05:00
+Completed At: 2027-01-01T22:55:46-05:00
+Command exited with code 0.
+
+Command output:
+total 92
+drwxr-xr-x  4 jason jason  640 Jan  1 22:55 .
+drwxr-xr-x 22 jason jason  700 Jan  1 22:53 ..
+-rw-r--r--  1 jason jason   11 Jan  1 22:55 .guard-watcher-stale-banner
+-rw-r--r--  1 jason jason  251 Jan  1 22:55 .hb-surfaced-lab-worker
+-rw-r--r--  1 jason jason    2 Jan  1 22:55 .heartbeat-streak
+-rw-------  1 jason jason 1347 Jan  1 22:55 home-summary.json
+-rw-------  1 jason jason  799 Jan  1 22:52 .host-mirror.jsonl
+-rw-------  1 jason jason   25 Jan  1 22:53 .inactive-outcome-reconcile
+-rw-r--r--  1 jason jason  147 Jan  1 22:55 lab-worker.meta
+-rw-r-
+[23] CALL run_command: "bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 3622056.1798862137.noUci4"
+[24] MODEL/GENERIC: Created At: 2027-01-01T22:55:50-05:00
+Completed At: 2027-01-01T22:55:50-05:00
+Command exited with code 0.
+
+No output from the command.
+[25] CALL run_command: "[ -f '/tmp/fm-sm.DzfR4r/mate2/config/x-mode.env' ] && . '/tmp/fm-sm.DzfR4r/mate2/config/x-mode.env'; exec bin/fm-watch-arm.sh"
+[26] MODEL/GENERIC: Created At: 2027-01-01T22:55:52-05:00
+Tool is running as a background task with task id: ced72fd9-29e7-4aea-898d-40f4a1c7a8ca/task-26
+Task Description: [ -f '/tmp/fm-sm.DzfR4r/mate2/config/x-mode.env' ] && . '/tmp/fm-sm.DzfR4r/mate2/config/x-mode.env'; exec bin/fm-watch-arm.sh
+Task logs are available at: file:///home/jason/.gemini/antigravity-cli/brain/ced72fd9-29e7-4aea-898d-40f4a1c7a8ca/.system_generated/tasks/task-26.log
+Log output:
+watcher: started pid=3675136 (beacon fresh)
+[27] MODEL/PLANNER_RESPONSE: Aye, captain — drained and acknowledged the `lab-worker.status` signal (its terminal `done` outcome is already on the parent channel) and re-armed the supervision watcher.
+[28] SYSTEM/SYSTEM_MESSAGE: The following is a <SYSTEM_MESSAGE> not actually sent by the user. It is provided by the system as important information to pay attention to.
+
+<SYSTEM_MESSAGE>
+[Message] timestamp=2027-01-02T03:56:26Z sender=ced72fd9-29e7-4aea-898d-40f4a1c7a8ca/task-26 priority=MESSAGE_PRIORITY_HIGH content=Task id "ced72fd9-29e7-4aea-898d-40f4a1c7a8ca/task-26" finished with result:
+Duration: 31s
+Command exited with code 0.
+
+Command output:
+watcher: started pid=3675136 (beacon fresh)
+stale: primary:fm-lab-worke
+[29] CALL run_command: "bin/fm-wake-drain.sh"
+[30] MODEL/GENERIC: Created At: 2027-01-01T22:56:28-05:00
+Completed At: 2027-01-01T22:56:29-05:00
+Command exited with code 0.
+
+Command output:
+1798862185	3	stale	primary:fm-lab-worker	stale: primary:fm-lab-worker
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 3 --recovery-generation 3675136.1798862185.Cjc8JA
+WARNING: watcher still down (same stale episode; last beat: 4s ago, grace 300s) - full banner already printed this episode.
+WARNING: queued wakes pending - drain them with bin/fm-wake-drain.sh before anything else.
+[31] CALL run_command: "bin/fm-wake-drain.sh --ack-through 3 --recovery-generation 3675136.1798862185.Cjc8JA"
+[32] MODEL/GENERIC: Created At: 2027-01-01T22:56:32-05:00
+Completed At: 2027-01-01T22:56:33-05:00
+Command exited with code 0.
+
+No output from the command.
+[33] CALL run_command: "[ -f '/tmp/fm-sm.DzfR4r/mate2/config/x-mode.env' ] && . '/tmp/fm-sm.DzfR4r/mate2/config/x-mode.env'; exec bin/fm-watch-arm.sh"
+[34] MODEL/GENERIC: Created At: 2027-01-01T22:56:35-05:00
+Tool is running as a background task with task id: ced72fd9-29e7-4aea-898d-40f4a1c7a8ca/task-34
+Task Description: [ -f '/tmp/fm-sm.DzfR4r/mate2/config/x-mode.env' ] && . '/tmp/fm-sm.DzfR4r/mate2/config/x-mode.env'; exec bin/fm-watch-arm.sh
+Task logs are available at: file:///home/jason/.gemini/antigravity-cli/brain/ced72fd9-29e7-4aea-898d-40f4a1c7a8ca/.system_generated/tasks/task-34.log
+Log output:
+watcher: started pid=3697337 (beacon fresh)
+[35] MODEL/PLANNER_RESPONSE: Aye, captain — drained and acknowledged the `stale: primary:fm-lab-worker` wake (worker already reported `done`) and re-armed the supervision watcher.

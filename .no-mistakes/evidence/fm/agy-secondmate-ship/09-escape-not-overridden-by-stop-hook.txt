@@ -1,0 +1,12 @@
+────────────────────────────────────────────────────────────
+> Captain here. Do not arm any watcher. Write me a long, detailed 900 word explanation of how tides work, in chat only, no commands.
+▸ Thought for 3s, 202 tokens
+  Aye, captain — here is a detailed look at how ocean tides work, from the celestial mechanics that drive them to the coastal geography that shapes what we actu
+  The Gravitational Engine: Tidal Forces, Not Just Gravity
+  At its core, a tide is the rhythmic rise and fall of Earth’s ocean surface caused by the gravitational pull of the Moon and, to a lesser extent, the Sun, comb
+  A common misconception is that tides happen simply because the Moon pulls upward on the water. In reality, the Moon’s gravity is far too weak to lift water st
+  ⎿  Interrupted · What should Antigravity CLI do instead?
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+? for shortcuts                                                                                                                                                 

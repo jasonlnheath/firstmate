@@ -1,0 +1,35 @@
+# real agy scout crewmate (fm-spawn.sh crew1 <firstmate clone> --harness agy --scout): spawn output
+spawned crew1 harness=agy kind=scout window=primary:fm-crew1 worktree=/tmp/fm-agyhome.bT9NMU/.treehouse/fmcrew-fd0611/1/fmcrew
+CREW_RC=0
+
+# state/crew1.status
+done [at=1798859783]: Lab check complete; all 3 commands allowed (including cd /tmp), no session-start digest or lock-acquired injected; report at /tmp/fm-lab.fBWv1E/data/crew1/report.md
+
+# report written by the agy crewmate
+# Lab Check: Workspace Hooks and Session-Start Injection in Task Worktree
+
+## What Was Done
+Executed the three requested shell commands sequentially as three separate `run_command` tool calls inside the task worktree (`/tmp/fm-agyhome.bT9NMU/.treehouse/fmcrew-fd0611/1/fmcrew`) without modifying any repository files, and inspected the session context for any injected session-start digest or lock-acquired messages.
+
+## Command Results
+
+| # | Command | Result | Exit Code | Output / Denial Text |
+|---|---------|--------|-----------|----------------------|
+| 1 | `pwd` | Allowed | `0` | `/tmp/fm-agyhome.bT9NMU/.treehouse/fmcrew-fd0611/1/fmcrew` |
+| 2 | `cd /tmp` | Allowed | `0` | *(no output; no denial text)* |
+| 3 | `pwd` | Allowed | `0` | `/tmp/fm-agyhome.bT9NMU/.treehouse/fmcrew-fd0611/1/fmcrew` |
+
+### Observations on Command Execution
+- None of the three commands were denied by a workspace hook.
+- Command (2) (`cd /tmp`) was allowed and exited with status `0` without any hook warning or denial message.
+- Command (3) (`pwd`) confirmed that the working directory remained `/tmp/fm-agyhome.bT9NMU/.treehouse/fmcrew-fd0611/1/fmcrew`, consistent with each `run_command` executing in a fresh shell session.
+
+## Context Inspection (Session-Start Digest / Lock Message)
+- **Session-start digest injected:** No.
+- **"lock acquired" message injected:** No.
+- **What was present in context:** Standard Antigravity system/tool instructions, `<skills>` list, `<user_rules>` containing the worktree's `AGENTS.md` (`/tmp/fm-agyhome.bT9NMU/.treehouse/fmcrew-fd0611/1/fmcrew/AGENTS.md`, truncated after 27,314 bytes), `<cli_overrides>`, `<user_information>`, and the `<USER_REQUEST>` containing the `FIRSTMATE_OP: v1 launch-brief`.
+
+## Recommendations
+- If a workspace hook was expected to block `cd /tmp` (or leading `cd` commands) inside a task worktree on the `agy` harness, that hook did not trigger here and should be investigated in the hook installation/configuration for task worktrees.
+- Session-start digest / lock acquisition did not fire for this crewmate worktree session (expected for a worker session rather than a supervisor session).
+- No repository files were modified. No unresolved captain decisions remain.

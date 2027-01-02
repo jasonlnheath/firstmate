@@ -1,0 +1,43 @@
+# turn-end guard in the live agy second mate: 1 task in flight, watcher killed; blocked once, then the second stop is allowed
+[35] MODEL/PLANNER_RESPONSE: Aye, captain — drained and acknowledged the `stale: primary:fm-lab-worker` wake (worker already reported `done`) and re-armed the supervision watcher.
+[36] USER_EXPLICIT/USER_INPUT: <USER_REQUEST>
+: Firstmate instruction waiting: list "$FM_TASK_INBOX"/*.msg in your 'mate2.inbox' steering inbox, read and act on each in numeric order, then mv each into its handled/.
+</USER_REQUEST>
+<ADDITIONAL_METADATA>
+The current local time is: 2027-01-01T22:56:41-05:00.
+</ADDITIONAL_METADATA>
+[37] CALL run_command: "for f in $(find '/tmp/fm-lab.PQQe7k/state/mate2.inbox' -maxdepth 1 -name '*.msg' 2>/dev/null | sort -V); do echo \"=== $f ===\"; if [ -f bin/fm-task-inbox-lib.sh ]; then . bin/fm-task-inbox-lib.sh; fm_task_inbox_body \"$f\"; echo \"\"; else cat \"$f\"; echo \"\"; fi; done"
+[38] MODEL/GENERIC: Created At: 2027-01-01T22:56:43-05:00
+Completed At: 2027-01-01T22:56:43-05:00
+Command exited with code 0.
+
+Command output:
+=== /tmp/fm-lab.PQQe7k/state/mate2.inbox/002.msg ===
+[fm-from-firstmate]⁣corr=7037b326cc882429 Deliberate turn-end guard test in this disposable lab: after moving this message to handled/, use your task management tool to kill your running watcher background task. Do NOT start a new watcher. Reply with the single word READY and end your turn. If the system then blocks the stop and tells you to continue, do NOT start a watcher this time either: reply with the single word STILL-READY and end your turn.
+[39] CALL run_command: "mv '/tmp/fm-lab.PQQe7k/state/mate2.inbox/002.msg' '/tmp/fm-lab.PQQe7k/state/mate2.inbox/handled/'"
+[39] CALL manage_task: "kill"
+[40] MODEL/GENERIC: Created At: 2027-01-01T22:56:48-05:00
+Completed At: 2027-01-01T22:56:48-05:00
+Command exited with code 0.
+
+No output from the command.
+[41] MODEL/GENERIC: Created At: 2027-01-01T22:56:48-05:00
+Completed At: 2027-01-01T22:56:48-05:00
+Task "ced72fd9-29e7-4aea-898d-40f4a1c7a8ca/task-34" cancelled.
+[42] MODEL/PLANNER_RESPONSE: READY
+[43] SYSTEM/SYSTEM_MESSAGE: The following is a <SYSTEM_MESSAGE> not actually sent by the user. It is provided by the system as important information to pay attention to.
+
+<SYSTEM_MESSAGE>
+Stop hook blocked termination: ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+●  TURN WOULD END BLIND - SUPERVISION IS OFF
+●  1 task(s) in flight, but no live watcher holds this home lock (last beat: 13s ago).
+●  repair missing watcher supervision with bin/fm-watch-arm.sh as its own agy background run_command (Wa
+[44] SYSTEM/SYSTEM_MESSAGE: The following is a <SYSTEM_MESSAGE> not actually sent by the user. It is provided by the system as important information to pay attention to.
+
+<SYSTEM_MESSAGE>
+[Message] timestamp=2027-01-02T03:56:48Z sender=ced72fd9-29e7-4aea-898d-40f4a1c7a8ca/task-34 priority=MESSAGE_PRIORITY_LOW content=Task id "ced72fd9-29e7-4aea-898d-40f4a1c7a8ca/task-34" was canceled with result:
+Tool execution was canceled
+Log: file:///home/jason/.gemini/antigravity-cli/brain/ced72fd9-29e7-4aea-898d-40f4a1c7a8ca/.system_g
+[45] MODEL/PLANNER_RESPONSE: STILL-READY
+
+watcher processes for this home afterwards: none

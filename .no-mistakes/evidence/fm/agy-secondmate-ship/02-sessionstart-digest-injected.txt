@@ -1,0 +1,165 @@
+# agy conversation step 1 (source=SYSTEM_SDK type=SYSTEM_MESSAGE), as delivered to the secondmate model by the SessionStart hook
+
+The following is a <SYSTEM_MESSAGE> not actually sent by the user. It is provided by the system as important information to pay attention to.
+
+<SYSTEM_MESSAGE>
+The following system message was injected by a SessionStart hook:
+
+================================================================================
+SESSION START - /tmp/fm-sm.oRFfz6/mate1
+================================================================================
+
+LOCK
+--------------------------------------------------------------------------------
+lock acquired: harness pid 1135437
+
+HOME ROLE
+--------------------------------------------------------------------------------
+fm-role: user (default)
+
+BOOTSTRAP
+--------------------------------------------------------------------------------
+(silent - all good)
+
+WAKE QUEUE
+--------------------------------------------------------------------------------
+(no queued wakes)
+================================================================================
+SUPERVISION OPERATING INSTRUCTIONS - primary harness: agy
+================================================================================
+Current state:
+- Lock: held by this session; this session owns normal supervision unless away mode says otherwise.
+- Away/quiet mode: inactive.
+- X mode: inactive; use the default watcher cadence.
+- Ordinary wake: re-arm exactly one bin/fm-watch-arm.sh agy background run_command as directed below.
+
+Mode: Antigravity CLI (agy) background-notify supervision.
+
+When this session owns supervision and away mode is not active:
+1. Drain first with `bin/fm-wake-drain.sh`.
+   After handling all emitted wakes and reconciling open decisions and unread status lines, run the exact `--ack-through` command printed as `WAKE_ACK_REQUIRED`; until then the work remains durable for idempotent re-handling after interruption.
+2. Source `/tmp/fm-sm.oRFfz6/mate1/config/x-mode.env` first when Relay is active.
+3. First cycle: arm with agy's tracked background command tool, as its own call:
+
+   `run_command` with `WaitMsBeforeAsync: 500` (leave `IsDaemon` false/omitted and `NotificationTimeoutSeconds` omitted) on:
+   `[ -f '/tmp/fm-sm.oRFfz6/mate1/config/x-mode.env' ] && . '/tmp/fm-sm.oRFfz6/mate1/config/x-mode.env'; exec bin/fm-watch-arm.sh`
+
+4. Trust only the arm's one-line status.
+5. `watcher: started ...` or `watcher: attached ...` means a live cycle exists.
+   On attach, the background task follows verified identity-matched successors instead of exiting when the first cycle ends.
+6. Failure or missing cycle only: `watcher: FAILED ...` means supervision is down; fix and re-arm.
+7. After a successful start or attach status (when `run_command` returns the background task id), end the turn with no further tool calls.
+   The background arm remains the live wait until it returns an actionable wake or failure; do not poll it with `manage_task` and do not set a `schedule` timer.
+8. Waiting is silent.
+9. Never use shell `&` for firstmate supervision.
+10. Never bundle the arm onto another command.
+    A shell `&`, a truncating pipe, or bundling is denied automatically by the PreToolUse seatbelt (`bin/fm-arm-pretool-check.sh --agy`) registered in `.agents/hooks.json`.
+
+agy delivers a `<SYSTEM_MESSAGE>` background-task-completed notification when the background arm exits.
+When you receive that completion notification for the arm:
+1. Run `bin/fm-wake-drain.sh` first.
+2. Read the arm output carried in the notification for the reason line.
+3. Handle `signal`, `stale`, `check`, or `heartbeat` using the harness-neutral contract in `AGENTS.md`.
+4. Ordinary wake: re-arm the next cycle with the same background `bin/fm-watch-arm.sh` `run_command` call if the home still needs supervision, as `bin/fm-supervision-lib.sh` defines it.
+5. Do not invent a wake from an attach-status line alone.
+   Drain the queue and act only on real wake records, the drain's `OPEN DECISIONS` and `UNREAD STATUS` entries, or a real watcher reason line.
+   Re-arm attaches to an existing healthy cycle when one is already present and follows its verified successor chain.
+   See [`watcher-continuity.md`](../watcher-continuity.md) for the arm-layer successor and clean-close failure contract.
+
+The primary project Stop hook in `.agents/hooks.json` runs `bin/fm-turnend-guard-agy.sh` as a backstop, not the normal wake path.
+[`turnend-guard.md`](../turnend-guard.md) owns its single-continuation loop guard (`continuationActive`) and termination-reason filtering.
+After any forced continuation, arm the watcher with the background protocol above.
+
+Interactive TUI sessions are the supported agy primary and secondmate surface.
+Do not run primary firstmate in one-shot `agy --print` mode.
+
+
+================================================================================
+READ-ONCE CONTRACT
+================================================================================
+Everything below is printed in full for this session start: every state/*.meta,
+a compact data/backlog.md listing, a bounded tail of every state/*.status,
+data/projects.md, data/secondmates.md, data/captain.md, data/captain-shared.md,
+and data/learnings.md.
+Do NOT re-read any of them after reading this digest, and do NOT bulk-read
+data/backlog.md or state/*.status: re-reading everything defeats the entire
+point of this command.
+
+Go to a source directly only when:
+  - this digest flagged it ABSENT (then rebuild or create it per AGENTS.md),
+  - its contents looked unparseable or corrupt,
+  - an individual full status log is needed for older wake-event history, or a
+    status line was capped and its tail matters (each task's full log path is
+    printed with its tail),
+  - a full task body is needed (bin/fm-tasks-axi.sh show <id> --full, or data/backlog.md),
+  - the backlog listing disclosed omitted queued items and this turn needs them,
+  - the NETWORK CHECKS section reported its checks still IN PROGRESS and this
+    turn needs their verdict (bin/fm-startup-network.sh report),
+  - or a STARTUP TRUNCATED banner named the stage that would have printed it, in
+    which case that stage's sources were never emitted and must be reconciled,
+  - or a context re-emit opened with a read cue because the
+    harness cut the digest short.
+
+================================================================================
+FLEET STATE
+================================================================================
+
+data/backlog.md
+--------------------------------------------------------------------------------
+ABSENT
+
+Work under way (state/*.meta)
+--------------------------------------------------------------------------------
+(none)
+
+Orphan status logs (state/*.status without matching .meta)
+--------------------------------------------------------------------------------
+(none)
+
+AFK
+--------------------------------------------------------------------------------
+absent
+
+================================================================================
+NETWORK CHECKS
+================================================================================
+IN PROGRESS - the deferred network checks have not finished yet.
+NOT yet confirmed: GitHub authentication, dead-secondmate relaunch, secondmate convergence, pending handoff delivery, project clone refresh with its drift reporting, and inactive terminal-outcome reconciliation.
+Started 1s ago, bounded at 120s.
+Only a FAILED or otherwise actionable result arrives as a `check: startup-network` wake; a clean success stays silent.
+The durable result is readable on demand with /tmp/fm-sm.oRFfz6/mate1/bin/fm-startup-network.sh report; until it finishes, treat none of it as confirmed.
+
+================================================================================
+CONTEXT
+================================================================================
+
+data/projects.md
+--------------------------------------------------------------------------------
+(present, empty)
+
+data/secondmates.md
+--------------------------------------------------------------------------------
+ABSENT
+
+data/captain.md
+--------------------------------------------------------------------------------
+ABSENT
+
+data/captain-shared.md (shared, main-authoritative, read-only in secondmate homes)
+--------------------------------------------------------------------------------
+ABSENT
+
+data/learnings.md
+--------------------------------------------------------------------------------
+ABSENT
+
+================================================================================
+NEXT STEP
+================================================================================
+Follow the supervision operating instructions block above for harness 'agy'.
+This script never starts supervision itself.
+
+The digest above is complete for this session start. The READ-ONCE CONTRACT
+section near the top of it governs what may still be read from disk.
+
+</SYSTEM_MESSAGE>

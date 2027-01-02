@@ -1,0 +1,18 @@
+○ Thought for 18.3s (Background monitor active with a fresh beacon instance. Reporting verification state requires selecting the correct verb parameter for the status transmission 
+● Ran 4 commands (+3 · bin/fm-secondmate-report.sh working 73658854290c62f9 "watcher armed (pid 1168266); waiting on lab-worker") (ctrl+o to expand)
+  Aye, captain. Watcher is armed (pid=1168266, beacon fresh) for lab-worker, confirmation sent on the parent channel (corr=73658854290c62f9), and standing by for the wake notificat
+○ Thought for 6.0s (Build and verification complete via secondary worker. Preparing completion report with the correct correlation identifier and initiating the drainage sequence t
+● Ran 2 commands (bin/fm-wake-drain.sh... · bin/fm-secondmate-re...)
+○ Running ([ -f '/tmp/fm-sm.oRFfz6/mate1/config/x-mode.env' ] && . '/tmp/fm-sm.oRFfz6/mate1/config/x-mode.env'; exec bin/fm-watch-arm.sh) (ctrl+o to expand)
+  Aye, captain. lab-worker reported done: "widget built and verified by stand-in lab-worker". Result sent to the parent channel (corr=73658854290c62f9), wake acknowledged, and watc
+  (pid=1187385, beacon fresh). Standing by.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ● [22:04:46] [ -f '/tmp/fm-sm.oRFfz6/mate1/config/x-mode.env' ] && . '/tmp/fm-sm.oRFfz6/mate1/config/x-mode.env'; exec bin/fm-watch-arm.sh running
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+? for shortcuts                                                                                                                                         auto · Gemini Neon · medium 
+
+--- parent channel state/mate1.status ---
+working [corr=73658854290c62f9] [at=1798859045]: watcher armed (pid 1168266); waiting on lab-worker (via-helper)
+done [corr=73658854290c62f9] [at=1798859080]: lab-worker done: widget built and verified by stand-in lab-worker (via-helper)

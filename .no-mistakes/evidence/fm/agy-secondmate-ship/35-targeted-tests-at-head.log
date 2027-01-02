@@ -1,0 +1,6 @@
+# targeted tests at b549f941, run serially
+== fm-agy-harness rc=0 46s ok=34 not_ok=0
+== fm-afk-launch rc=0 44s ok=106 not_ok=0
+== fm-sessionstart-nudge rc=0 52s ok=26 not_ok=0
+== fm-supervision-host rc=0 464s ok=88 not_ok=0
+== fm-control-relaunch rc=0 113s ok=91 not_ok=0

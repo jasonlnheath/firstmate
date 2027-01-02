@@ -1,0 +1,36 @@
+# away mode on the same live agy primary WITH config/supervision-host=claude
+
+## enter + re-arm through the host
+[44] CALL run_command: "bin/fm-supervision-instructions.sh"
+- Supervision host: on; it takes away-posture wakes and, where the dialog mirror is verified, eligible attended wakes itself, and hands the rest to you (
+[46] CALL run_command: "bin/fm-afk-launch.sh enter"
+Away posture recorded at 2027-01-02T04:08:54Z: hold-for-return only. No phone channel is configured; anything that needs you waits for your return. No away instructions were recorded; the away session acts on standing authority only, and anything that needs yo
+[48] CALL run_command: "[ -f '/tmp/fm-lab.PQQe7k/config/x-mode.env' ] && . '/tmp/fm-lab.PQQe7k/config/x-mode.env'; exec bin/fm-supervision-host.sh park"
+[54] CALL run_command: "bin/fm-afk-return.sh"
+[56] CALL run_command: "bin/fm-branch-outcome.sh mark-processed --through 1"
+[60] CALL run_command: "bin/fm-afk-launch.sh quiet-check"
+
+## event delivered while away (state/mate2.status) - handled by the host, main stays parked
+1798862941	start	gen=host-3994556-1798862941	primary=agy
+1798863090	handled	turn=host-3994556-1798862941.1	posture=away	rc=0	reports=1	error=0 cost=0.03631 conversation_cost=0.03631 input=10 cache_read=95022 cache_write=4017 output=1072 turns=5	signal: /tmp/fm-lab.PQQe7k/state/mate2.status
+{"seq":1,"epoch":1798863088,"task":"mate2","wake":"signal: /tmp/fm-lab.PQQe7k/state/mate2.status","verdict":"captain","summary":"The second worker lead reports the lab away-mode event: widget packaging is finished and it says nothing else is needed. No action was taken.","silent":false,"captainKind":"finished","statusE
+
+## captain returns
+[54] CALL run_command: "bin/fm-afk-return.sh"
+fm-afk-launch: away-posture record archived at /tmp/fm-lab.PQQe7k/state/afk-contracts/1798862934.afk-contract
+=== Return brief (away 2027-01-02T04:08:54Z -> 2027-01-02T04:13:05Z, 4m) ===
+  - supervision ran through the away window with no detected gap (watcher beat 14s old at return)
+Waiting on you:
+- **Waiting on you:** 1 captain outcome was escalated by the away session:
+  - `mate2`: reported the lab away-mode event—widget packaging is finished and nothing else is needed (no action was 
+
+## quiet is still refused with the host enabled
+[60] CALL run_command: "bin/fm-afk-launch.sh quiet-check"
+[60] CALL run_command: "FM_AFK_MODE=quiet bin/fm-afk-launch.sh enter"
+Command exited with code 1.
+fm-afk-launch: the away daemon cannot deliver to an agy primary (its composer never reads empty): quiet mode is refused on agy, and away mode needs a home that runs the supervision host (docs/supervision-host.md)
+Command exited with code 1.
+fm-afk-launch: the away daemon cannot deliver to an agy primary (its composer never reads empty): quiet mode is refused on agy, and away mode needs a home that runs the supervision host (docs/supervision-host.md)
+[63] MODEL/PLANNER_RESPONSE: Captain, both commands exited with code 1 and refused quiet mode even with the supervision host enabled:
+1. `bin/fm-afk-launch.sh quiet-check` — exit 1: `fm-afk-launch: the away daemon cannot deliver to an agy primary (its composer never reads empty): quiet mode is refused on agy, and away mode needs a home that runs the supervision host (docs/supervision-host.md
+state/.afk* afterwards: 

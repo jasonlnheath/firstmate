@@ -1,0 +1,22 @@
+# agy second mate on the Herdr backend, isolated lab session fm-lab-agysm-2849014-3184 (live default session untouched)
+# spawn
+spawned mate1 harness=agy kind=secondmate mode=secondmate yolo=off window=fm-lab-agysm-2849014-3184:w1:p2 worktree=/tmp/fm-sm.rXvgre/mate1
+# steer via fm-send.sh, reply on the parent status channel
+done [corr=f6c81e153e2b5741] [at=1798861004]: HERDR-PONG agy (via-helper)
+# crash: killed agy, then bin/fm-watch.sh
+WATCH: check: secondmate mate1 auto-relaunched after confirmed agent absence on existing endpoint (backend=herdr)
+new agy pid=2894859
+lock: lock: held by live harness pid 2894859
+# herdr agent list
+{"id":"cli:agent:list","result":{"agents":[{"agent":"agy","agent_status":"idle","completion_seq":7,"cwd":"/tmp/fm-sm.rXvgre/mate1","focused":true,"foreground_cwd":"/tmp/fm-sm.rXvgre/mate1","pane_id":"w2:p2","revision":1,"state_change_seq":7,"tab_id":"w2:t2","terminal_id":"term_6640df7f8c8754","terminal_title":"@omarchy:/tmp/fm-sm.rXvgre/mate1","terminal_title_stripped":"@omarchy:/tmp/fm-sm.rXvgre/mate1","workspace_id":"w2"}],"type":"agent_list"}}
+# pane after relaunch
+● Ran 4 commands (+2 · bin/fm-wake-drain.sh --ack-through 0 --recovery-generation 2906141.1798861036.mkAEXV)
+○ Running ([ -f '/tmp/fm-sm.rXvgre/mate1/config/x-mode.env' ] && . '/tmp/fm-sm.rXvgre/mate1/co...) (ctrl+o to expand)
+▸ Thought for 3s, 247 tokens
+  Captain, mate1 is initialized, reconciled with no in-flight work or queued messages, and the supervision watcher is
+  armed. Standing by for routed work.
+ How's the CLI experience so far? Help us improve:
+ [1] Good  [2] Fine  [3] Bad  [0] Skip
+? for shortcuts                                                         auto · Gemini Neon · medium · 1 task(s) · /tasks
+# watcher in the mate home:
+2910646 bash /tmp/fm-sm.rXvgre/mate1/bin/fm-watch.sh

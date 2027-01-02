@@ -1,0 +1,53 @@
+# mate2 pane before the move (claude, not signed in)
+ ❯ ✔ Auto (match terminal)
+     Dark mode
+     Light mode
+     Dark mode (colorblind-friendly)
+     Light mode (colorblind-friendly)
+     Dark mode (ANSI colors only)
+     Light mode (ANSI colors only)
+ ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+  1  function greet() {
+  2 -  console.log("Hello, World!");
+  2 +  console.log("Hello, Claude!");
+  3  }
+ ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ ↑/↓ to navigate · enter to continue · ctrl+t to disable highlighting
+
+window=primary:fm-mate2
+harness=claude
+kind=secondmate
+model=default
+effort=default
+
+# 1) bin/fm-control.sh mate2 relaunch --harness agy --model gemini-4-neon-low --effort low  (after quitting the claude TUI)
+warning: secondmate mate2 sync skipped before launch: primary default-branch commit cannot be resolved
+error: agy did not start processing its brief in the pre-trusted worktree in window primary:fm-mate2; inspect window primary:fm-mate2
+error: the replacement agent for mate2 could not be launched on agy
+error: mate2 was relaunched on agy but no running agent could be confirmed; its work is preserved at /tmp/fm-sm.oRFfz6/mate2
+RELAUNCH2_RC=1      (window fm-mate2 was killed by spawn cleanup)
+
+# 2) the same relaunch retried
+error: task mate2's endpoint primary:fm-mate2 reads 'missing', but tmux absence cannot be proven from a task record ...
+RELAUNCH3_RC=1
+
+# 3) bin/fm-spawn.sh mate2 <home> --secondmate --harness agy --model gemini-4-neon-low --effort low
+error: agy did not start processing its brief in the pre-trusted worktree in window primary:fm-mate2; inspect window primary:fm-mate2
+RESPAWN_RC=1
+state/mate2.busy-state left behind: v1 gen=g1798859378.1295970.19103 seq=2 state=idle source=claude-hook event=session-end ts=1798859400
+
+# 4) control: bin/fm-busy-event.sh retire <state> mate2 --current-gen, then the SAME command as 3) -> exit 0, agy running, watcher armed
+state/mate2.status:
+failed [at=1798859438]: agy did not start processing its brief in the pre-trusted worktree in window primary:fm-mate2
+failed [at=1798859537]: agy did not start processing its brief in the pre-trusted worktree in window primary:fm-mate2
+
+# agy's own transcript of the attempt spawn reported as never started (first relaunch):
+0 USER_INPUT DONE 2027-01-02T03:10:10Z  <USER_REQUEST> FIRSTMATE_OP: v1 launch-brief: You are a persistent second mate managed by the main firstmate. Work on your own; do not wait for a human.  # Charter You ar
+1 SYSTEM_MESSAGE DONE 2027-01-02T03:10:11Z  The following is a <SYSTEM_MESSAGE> not actually sent by the user. It is provided by the system as important information to pay attention to.  <SYSTEM_MESSAGE> The follow
+2 PLANNER_RESPONSE DONE 2027-01-02T03:10:11Z ['run_command'] 
+3 GENERIC DONE 2027-01-02T03:10:17Z  Created At: 2027-01-01T22:10:17-05:00 Completed At: 2027-01-01T22:10:18-05:00 Command exited with code 0.  Command output: 1798859412	1	check	startup-network	check: start
+4 PLANNER_RESPONSE DONE 2027-01-02T03:10:18Z ['run_command'] 
+5 GENERIC DONE 2027-01-02T03:10:21Z  Created At: 2027-01-01T22:10:21-05:00 Completed At: 2027-01-01T22:10:21-05:00 Command exited with code 0.  Command output: completed off the startup path in 2s: GitHub au
+6 PLANNER_RESPONSE DONE 2027-01-02T03:10:21Z ['run_command'] 
+7 GENERIC DONE 2027-01-02T03:10:25Z  Created At: 2027-01-01T22:10:25-05:00 Completed At: 2027-01-01T22:10:25-05:00 Command exited with code 0.  No output from the command.
+8 PLANNER_RESPONSE DONE 2027-01-02T03:10:25Z  Aye, captain — `mate2` is initialized, startup reconciliation is complete (no in-flight work, backlog, or inbox messages), and I am standing by for routed requests from t

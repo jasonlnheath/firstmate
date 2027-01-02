@@ -1,0 +1,26 @@
+[unmarked dir] rc=1 store=unchanged :: error: refusing to pre-register agy trust: '<probe>/nomarker' carries no .fm-secondmate-home marker, so it is not a seeded secondmate home
+[marker names another id] rc=1 store=unchanged :: error: refusing to pre-register agy trust: '<probe>/wrongid' is marked for secondmate 'other', not 'sm1'
+[symlinked marker] rc=1 store=unchanged :: error: refusing to pre-register agy trust: '<probe>/linkmarker/.fm-secondmate-home' is a symlink; a seeded secondmate home carries the marker as a regular file
+[data/ escapes the home] rc=1 store=unchanged :: error: refusing to pre-register agy trust: '<probe>/escape/data' resolves to '<probe>/outside', outside the home, so '<probe>/escape' is not a safe secondmate home
+[marked $HOME itself] rc=1 store=unchanged :: error: refusing to pre-register agy trust: '<probe>/home' is the home directory, not a secondmate home
+[filesystem root] rc=1 store=unchanged :: error: refusing to pre-register agy trust: '/' is the filesystem root, not a secondmate home
+[primary checkout as crew worktree] rc=1 store=unchanged :: error: refusing to pre-register agy trust: '<probe>/good' is not inside a git repository
+[valid seeded home] rc=0 store=CHANGED :: trusted: <probe>/good
+settings.json afterwards:
+{
+  "keep": "me",
+  "trustedWorkspaces": [
+    "/already/there",
+    "<probe>/good"
+  ]
+}
+
+# ordinary crewmate (worktree mode)
+[primary checkout] rc=1 store=unchanged :: error: refusing to pre-register agy trust: '<probe>/proj' is a primary checkout, not an isolated worktree
+[subdirectory of worktree] rc=1 store=unchanged :: error: refusing to pre-register agy trust: '<probe>/wt/sub' is not a worktree root (its root is '<probe>/wt')
+[linked worktree] rc=0 store=CHANGED :: trusted: <probe>/wt
+{
+  "trustedWorkspaces": [
+    "<probe>/wt"
+  ]
+}

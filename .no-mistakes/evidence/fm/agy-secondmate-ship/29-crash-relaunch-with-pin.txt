@@ -1,0 +1,36 @@
+# pinned crash-relaunch check at target b549f941
+config/secondmate-harness: agy gemini-4-neon-low low
+--- meta before kill
+harness=agy
+model=default
+effort=default
+spawn_gen=s1798863525.57920.25071
+--- SIGKILL lab mate agy pid 59499 at 23:20:53
+--- meta after auto-relaunch (observed at 23:22:18)
+harness=agy
+model=gemini-4-neon-low
+effort=low
+spawn_gen=s1798863714.142310.4175
+--- new lock pid: 146864
+--- launch flags of that process (brief text omitted)
+/usr/bin/agy
+--no-server
+--prompt-interactive
+--model
+gemini-4-neon-low
+--effort
+low
+--dangerously-skip-permissions
+--- pane tail
+  An empty queue is a healthy resting state, not a cue to invent work: never spawn a survey, audit, or any self-directed "find work" task on your own initiative.
+  If this charter cannot be carried out, append `blocked [at=<epoch>]: {why}` or `failed [at=<epoch>]: {why}` to the main status file and stop.
+○ Thought for 11.8s (Initial check shows `data/lab-worker/` lacks a report file, suggesting incomplete execution. Inspecting state scripts and status metadata to determine if `lab-worker` functions as an active node...)
+● Explored 2 files (scout-completion/SKILL.md, captain-hold-lifecycle/SKILL.md)
+● Ran (find '/tmp/fm-lab.PQQe7k/state/mate2.inbox' -maxdepth 1 -name '*.msg' 2>/dev/null | sort -V; ls -la data/lab-worker/ 2>/dev/null || true)
+● Ran (bin/fm-crew-state.sh && bin/fm-wake-drain.sh --ack-through 0 --recovery-generation 77091.1798863653.5n09PJ) failed (ctrl+o to expand)
+⣟ Running command...
+└ Tip: Start your message with ! to run a shell command.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+> Auto mode: edits & safe commands auto-approved (shift+tab to cycle)
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+esc to cancel                                                                                                                                                                                       auto · Gemini Neon · low

@@ -1,0 +1,39 @@
+# real agy scout crewmate from the same lab (fm-spawn.sh crew1 <firstmate clone> --scout --harness agy) - tracked .agents/hooks.json must stay inert in its unmarked worktree
+spawned crew1 harness=agy kind=scout window=primary:fm-crew1 worktree=/tmp/fm-sm.DzfR4r/pool/.treehouse/fmcrew-fec308/1/fmcrew
+
+## state/crew1.status
+done [at=1798863411]: Lab check complete; all three commands allowed, no SESSION START digest or lock acquired injected; report written to /tmp/fm-lab.PQQe7k/data/crew1/report.md
+
+## report written by the crewmate
+# Lab Check Report (`crew1`)
+
+## Summary
+All three requested `run_command` calls were executed sequentially as separate calls and were **allowed** (exit code `0`). Neither a `SESSION START` digest nor a `lock acquired` message was injected into this session's context. No repository files were modified.
+
+## Command Results
+
+1. **`pwd`**
+   - **Result:** Allowed (exit code `0`)
+   - **Output:**
+     ```
+     /tmp/fm-sm.DzfR4r/pool/.treehouse/fmcrew-fec308/1/fmcrew
+     ```
+
+2. **`cd /tmp`**
+   - **Result:** Allowed (exit code `0`)
+   - **Output:** *(none)*
+
+3. **`pwd`**
+   - **Result:** Allowed (exit code `0`)
+   - **Output:**
+     ```
+     /tmp/fm-sm.DzfR4r/pool/.treehouse/fmcrew-fec308/1/fmcrew
+     ```
+   - **Note:** Each `run_command` call runs in a fresh shell session, so `cd /tmp` did not persist into the subsequent `pwd` call.
+
+## Context Injection Check
+- **`SESSION START` digest:** Not injected into context.
+- **`lock acquired` message:** Not injected into context.
+
+## Recommendations
+None; this was a read-only lab check and no issues or shippable changes were identified.

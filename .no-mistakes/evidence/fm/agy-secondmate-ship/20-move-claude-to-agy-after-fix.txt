@@ -1,0 +1,60 @@
+# move a running Claude second mate (mate2) to agy - commit b549f941, agy 1.6.4
+## before: meta + busy record left by the Claude incarnation
+window=primary:fm-mate2
+harness=claude
+kind=secondmate
+model=default
+effort=default
+busy_gen=g1798861863.3565787.15428
+busy-state: v1 gen=g1798861863.3565787.15428 seq=3 state=idle source=claude-hook event=stop ts=1798861922
+mate2.busy-gen mate2.busy-state mate2.claude-settings.json mate2.git-hooks mate2.inbox mate2.meta 
+
+## $ fm-control.sh mate2 relaunch --harness agy --model gemini-4-neon-low --effort low
+rc=0
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.PQQe7k
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.PQQe7k
+warning: secondmate mate2 sync skipped before launch: primary default-branch commit cannot be resolved
+relaunched mate2 harness=agy from=claude model=gemini-4-neon-low effort=low backend=tmux endpoint=primary:fm-mate2 worktree=/tmp/fm-sm.DzfR4r/mate2
+
+## after: meta, busy record, lock
+window=primary:fm-mate2
+harness=agy
+kind=secondmate
+model=gemini-4-neon-low
+effort=low
+state/mate2.* files: mate2.control-relaunch mate2.control-relaunch.meta-prior mate2.git-hooks mate2.inbox mate2.meta 
+mate home lock pid: 3612488
+    PID COMMAND         
+3612488 agy             /usr/bin/agy --no-server --prompt-interactive ⁣FIRSTMATE_OP: v1 launch-brief: You are a persistent second mate managed by the main firstmate. Work on your own; do not wait for 
+
+## agy pane
+  unreported reaches the captain as silence.
+  This is also how you return the answer to a marked from-firstmate request above.
+  A marked request requires one correlated answer after the work; it does not require a separate receipt or start acknowledgement.
+  Never append `working:` merely to acknowledge receipt or announce that a marked request has started.
+  When a routed-work phase has a supervisor-actionable material change worth reporting under the rule above, give that reported phase a stable key.
+  If its first reportable event is `working [key=<work-slug>]: {material phase}`, use the same key on its later `paused`, `done`, `failed`, `needs-decision`, or `blocked` event so the earlier working 
+  superseded.
+  When a keyed phase ends without another reportable state, append `resolved [key=<work-slug>] [at=<epoch>]: {why it is no longer active}`.
+  `resolved` separately closes an escalated decision or blocker, and only a `resolved` line carrying that decision's exact key closes it: a later `done` or `working` event never does, even when the an
+  started that work.
+  The main firstmate's answer normally writes that closing line at answer time; when a blocker or wait clears WITHOUT an answer from the main firstmate, append `resolved [at=<epoch>]: {how it cleared}
+  with `[key=<slug>]` if you opened it with one) as your domain resumes.
+  Routine internal supervision, heartbeats, retries, and crewmate churn stay inside your own home and must not touch that status file.
+  # Definition of done
+  You are persistent by default. Do not exit just because your queue is empty.
+  On startup and restart, run normal firstmate bootstrap and recovery through `bin/fm-session-start.sh` for your own home, but only to RECONCILE work that is already yours: in-flight crewmates, tracke
+  and durable watches recorded in this home.
+  When you have no assigned or in-flight work after that reconciliation, go idle and wait silently for the main firstmate to route you a task.
+  An empty queue is a healthy resting state, not a cue to invent work: never spawn a survey, audit, or any self-directed "find work" task on your own initiative.
+  If this charter cannot be carried out, append `blocked [at=<epoch>]: {why}` or `failed [at=<epoch>]: {why}` to the main status file and stop.
+○ Thought for 9.2s (Wake queues and inboxes are currently empty, requiring background process initialization via shell execution. Environment configuration must source correctly before triggering the 
+● Ran (bin/fm-wake-drain.sh; find '/tmp/fm-lab.PQQe7k/state/mate2.inbox' -maxdepth 1 -name '*.msg' 2>/dev/null | sort -V)
+○ Running ([ -f '/tmp/fm-sm.DzfR4r/mate2/config/x-mode.env' ] && . '/tmp/fm-sm.DzfR4r/mate2/config/x-mode.env'; exec bin/fm-watch-arm.sh) (ctrl+o to expand)
+  Aye, captain — mate2 is up, home reconciled with no in-flight work, and the supervision watcher is armed. Standing by for routed requests.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+> Auto mode: edits & safe commands auto-approved (shift+tab to cycle)
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ● [22:53:20] [ -f '/tmp/fm-sm.DzfR4r/mate2/config/x-mode.env' ] && . '/tmp/fm-sm.DzfR4r/mate2/config/x-mode.env'; exec bin/fm-watch-arm.sh running
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+? for shortcuts                                                                                                                                                                auto · Gemini Neon · low 

@@ -1,0 +1,3 @@
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.fBWv1E
+warning: secondmate mate1 sync skipped before launch: primary default-branch commit cannot be resolved
+spawned mate1 harness=agy kind=secondmate mode=secondmate yolo=off window=primary:fm-mate1 worktree=/tmp/fm-sm.oRFfz6/mate1

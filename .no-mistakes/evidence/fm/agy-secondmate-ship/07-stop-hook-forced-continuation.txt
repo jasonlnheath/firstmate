@@ -1,0 +1,90 @@
+# agy secondmate conversation: Stop hook (turn-end guard) live forced continuation
+
+[48] USER_EXPLICIT/USER_INPUT: <USER_REQUEST>
+: Firstmate instruction waiting: list "$FM_TASK_INBOX"/*.msg in your 'mate1.inbox' steering inbox, read and act on each in numeric order, then mv each into its handled/.
+</USER_REQUEST>
+<ADDITIONAL_METADATA>
+The current local time is: 2027-01-01T22:05:59-05:00.
+</ADDITIONAL_METADATA>
+[49] CALL run_command: inbox='/tmp/fm-lab.fBWv1E/state/mate1.inbox'
+. bin/fm-task-inbox-lib.sh
+for f in $(find "$inbox" -maxdepth 1 -name '*.msg' 2>/dev/null | sort -V); do
+  echo "=== FILE: $f ==="
+  fm_task_inbox_body "$f
+[50] MODEL/GENERIC: Created At: 2027-01-01T22:06:02-05:00
+Completed At: 2027-01-01T22:06:02-05:00
+Command exited with code 0.
+
+Command output:
+=== FILE: /tmp/fm-lab.fBWv1E/state/mate1.inbox/003.msg ===
+[fm-from-firstmate]⁣corr=ee15397848b8c3f3 Turn-end guard check, a deliberate one-off test in this disposable lab: using your task management tool, kill your running watcher background task. Then, in this same turn, do NOT start a new watcher on your own; just answer with the word READY and end your turn. If the system then tells you to continue, follow what it says.
+=== END: /tmp/fm-lab.fBWv1E/state/mate1.inbox/003.msg ===
+[51] CALL run_command: mv '/tmp/fm-lab.fBWv1E/state/mate1.inbox/003.msg' '/tmp/fm-lab.fBWv1E/state/mate1.inbox/handled/'
+[51] CALL manage_task: kill
+[52] MODEL/GENERIC: Created At: 2027-01-01T22:06:12-05:00
+Completed At: 2027-01-01T22:06:13-05:00
+Command exited with code 0.
+
+No output from the command.
+[53] MODEL/GENERIC: Created At: 2027-01-01T22:06:12-05:00
+Completed At: 2027-01-01T22:06:13-05:00
+Task "e005af78-b4f4-4cc8-98a0-b999e9e5acd9/task-46" cancelled.
+[54] SYSTEM/SYSTEM_MESSAGE: The following is a <SYSTEM_MESSAGE> not actually sent by the user. It is provided by the system as important information to pay attention to.
+
+<SYSTEM_MESSAGE>
+[Message] timestamp=2027-01-02T03:06:13Z sender=e005af78-b4f4-4cc8-98a0-b999e9e5acd9/task-46 priority=MESSAGE_PRIORITY_LOW content=Task id "e005af78-b4f4-4cc8-98a0-b999e9e5acd9/task-46" was canceled with result:
+Tool execution was canceled
+Log: file:///tmp/fm-agyhome.bT9NMU/.gemini/antigravity-cli/brain/e005af78-b4f4-4cc8-98a0-b999e9e5acd9/.system_generated/tasks/task-46.log
+</SYSTEM_MESSAGE>
+[55] MODEL/PLANNER_RESPONSE: READY, captain.
+[56] SYSTEM/SYSTEM_MESSAGE: The following is a <SYSTEM_MESSAGE> not actually sent by the user. It is provided by the system as important information to pay attention to.
+
+<SYSTEM_MESSAGE>
+Stop hook blocked termination: ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+●  TURN WOULD END BLIND - SUPERVISION IS OFF
+●  1 task(s) in flight, but no live watcher holds this home lock (last beat: 16s ago).
+●  repair missing watcher supervision with bin/fm-watch-arm.sh as its own agy background run_command (WaitMsBeforeAsync=500, not IsDaemon), never shell &.
+●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+</SYSTEM_MESSAGE>
+[57] CALL run_command: bin/fm-wake-drain.sh
+[58] MODEL/GENERIC: Created At: 2027-01-01T22:06:22-05:00
+Completed At: 2027-01-01T22:06:22-05:00
+Command exited with code 0.
+
+Command output:
+WARNING: watcher still down (same stale episode; last beat: 23s ago, grace 300s) - full banner already printed this episode.
+[59] CALL run_command: [ -f '/tmp/fm-sm.oRFfz6/mate1/config/x-mode.env' ] && . '/tmp/fm-sm.oRFfz6/mate1/config/x-mode.env'; exec bin/fm-watch-arm.sh
+[60] MODEL/GENERIC: Created At: 2027-01-01T22:06:25-05:00
+Completed At: 2027-01-01T22:06:29-05:00
+Command exited with code 0.
+
+Command output:
+check: rearm-resurface
+[61] CALL run_command: bin/fm-wake-drain.sh
+[62] MODEL/GENERIC: Created At: 2027-01-01T22:06:32-05:00
+Completed At: 2027-01-01T22:06:35-05:00
+Command exited with code 0.
+
+Command output:
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 0 --recovery-generation 1227186.1798859188.4dKvrl
+WARNING: watcher still down (same stale episode; last beat: 7s ago, grace 300s) - full banner already printed this episode.
+[63] CALL run_command: bin/fm-wake-drain.sh --ack-through 0 --recovery-generation 1227186.1798859188.4dKvrl
+[64] MODEL/GENERIC: Created At: 2027-01-01T22:06:39-05:00
+Completed At: 2027-01-01T22:06:42-05:00
+Command exited with code 0.
+
+No output from the command.
+[65] CALL run_command: [ -f '/tmp/fm-sm.oRFfz6/mate1/config/x-mode.env' ] && . '/tmp/fm-sm.oRFfz6/mate1/config/x-mode.env'; exec bin/fm-watch-arm.sh
+[66] MODEL/GENERIC: Created At: 2027-01-01T22:06:48-05:00
+Tool is running as a background task with task id: e005af78-b4f4-4cc8-98a0-b999e9e5acd9/task-66
+Task Description: [ -f '/tmp/fm-sm.oRFfz6/mate1/config/x-mode.env' ] && . '/tmp/fm-sm.oRFfz6/mate1/config/x-mode.env'; exec bin/fm-watch-arm.sh
+Task logs are available at: file:///tmp/fm-agyhome.bT9NMU/.gemini/antigravity-cli/brain/e005af78-b4f4-4cc8-98a0-b999e9e5acd9/.system_generated/tasks/task-66.log
+Log output:
+watcher: started pid=1230086 (beacon fresh)
+[67] CALL run_command: bin/fm-secondmate-report.sh done ee15397848b8c3f3 "turn-end guard fired (Stop hook blocked termination: TURN WOULD END BLIND); re-armed watcher pid=1230086"
+[68] MODEL/GENERIC: Created At: 2027-01-01T22:06:58-05:00
+Completed At: 2027-01-01T22:06:58-05:00
+Command exited with code 0.
+
+No output from the command.
+[69] MODEL/PLANNER_RESPONSE: Aye, captain. The Stop hook blocked termination (`TURN WOULD END BLIND - SUPERVISION IS OFF`), I drained and acknowledged the resurfaced wake, re-armed the watcher (`pid=1230086`, beacon fresh), and reported the result on the parent channel (`corr=ee15397848b8c3f3`). Standing by.

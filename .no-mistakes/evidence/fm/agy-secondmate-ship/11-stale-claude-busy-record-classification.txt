@@ -1,0 +1,4 @@
+# fm_busy_classify for an agy task, fed a pane showing the real agy busy footer
+leftover record: v1 gen=g1798859378.1295970.19103 seq=2 state=idle source=claude-hook event=session-end ts=1798859400
+with the leftover claude record : unknown source-mismatch
+with no record (fresh agy task)  : busy agy-regex

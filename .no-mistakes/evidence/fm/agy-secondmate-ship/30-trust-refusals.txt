@@ -1,0 +1,48 @@
+# bin/fm-agy-trust.sh at b549f941, throwaway HOME under $P
+[OK] refuse: unmarked directory -> rc=1 store_unchanged=yes
+      error: refusing to pre-register agy trust: '$P/unmarked' carries no .fm-secondmate-home marker, so it is not a seeded secondmate home
+[OK] refuse: marker names another mate -> rc=1 store_unchanged=yes
+      error: refusing to pre-register agy trust: '$P/wrongid' is marked for secondmate 'other', not 'mate9'
+[OK] refuse: symlinked marker -> rc=1 store_unchanged=yes
+      error: refusing to pre-register agy trust: '$P/symmarker/.fm-secondmate-home' is a symlink; a seeded secondmate home carries the marker as a regular file
+[OK] refuse: data/ escapes the home -> rc=1 store_unchanged=yes
+      error: refusing to pre-register agy trust: '$P/escape/data' resolves to '$P/outside', outside the home, so '$P/escape' is not a safe secondmate home
+[OK] refuse: state/ is a broken symlink -> rc=1 store_unchanged=yes
+      error: refusing to pre-register agy trust: '$P/broken/state' is a broken symlink, so this home's state directory cannot be shown to stay inside it
+[OK] refuse: no AGENTS.md -> rc=1 store_unchanged=yes
+      error: refusing to pre-register agy trust: '$P/noagents' has no AGENTS.md, so it is not a firstmate home
+[OK] refuse: marked HOME directory -> rc=1 store_unchanged=yes
+      error: refusing to pre-register agy trust: '$P/home' is the home directory, not a secondmate home
+[OK] refuse: filesystem root -> rc=1 store_unchanged=yes
+      error: refusing to pre-register agy trust: '/' is the filesystem root, not a secondmate home
+[OK] refuse: primary checkout (worktree mode) -> rc=1 store_unchanged=yes
+      error: refusing to pre-register agy trust: '$P/proj' is a primary checkout, not an isolated worktree
+[OK] refuse: worktree subdirectory -> rc=1 store_unchanged=yes
+      error: refusing to pre-register agy trust: '$P/linked/sub' is not a worktree root (its root is '$P/linked')
+[OK] refuse: worktree of unrelated project -> rc=1 store_unchanged=yes
+      error: refusing to pre-register agy trust: '$P/linked' is not a worktree of project '$P/other'
+[OK] refuse: plain directory -> rc=1 store_unchanged=yes
+      error: refusing to pre-register agy trust: '$P/plain' is not inside a git repository
+
+accept: seeded home via symlink -> rc=0 trusted: $P/goodlink ($P/good)
+accept: linked worktree -> rc=0 trusted: $P/linked
+re-run -> rc=0 store_unchanged=yes
+store mode: 600
+store:
+{
+  "theme": "keep-me",
+  "trustedWorkspaces": [
+    "/pre/existing",
+    "$P/goodlink",
+    "$P/good",
+    "$P/linked"
+  ]
+}
+
+[OK] refuse: non-array trustedWorkspaces -> rc=1 store_unchanged=yes
+      error: $P/home/.gemini/antigravity-cli/settings.json has a non-array "trustedWorkspaces" value
+error: refusing to pre-register agy trust: could not record trust for '$P/linked' in '$P/home/.gemini/antigravity-cli/settings.json'
+[OK] refuse: unparseable settings store -> rc=1 store_unchanged=yes
+      error: Unexpected token 'o', "not json
+" is not valid JSON
+accept: symlinked settings store -> rc=0 link_kept=yes target={"k":1,"trustedWorkspaces":["$P/linked"]}

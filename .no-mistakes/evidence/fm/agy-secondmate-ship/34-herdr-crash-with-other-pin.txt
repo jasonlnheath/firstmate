@@ -1,0 +1,14 @@
+# Herdr lab session fm-lab-agysm-191089-14613: a mate moved to agy, crashed while config/secondmate-harness names another adapter (stand-in for the operator's non-agy pin)
+--- config/secondmate-harness: claude
+harness=agy model=gemini-4-neon-low effort=low 
+--- SIGKILL lab mate pid 265096 at 23:26:49, then bin/fm-watch.sh
+WATCH: check: rearm-resurface
+WATCH: signal: /tmp/fm-lab.rO5BUR/state/mateh.status
+WATCH: check: secondmate mateh auto-relaunched after confirmed agent absence on existing endpoint (backend=herdr)
+--- meta after relaunch
+window=fm-lab-agysm-191089-14613:w3:p2
+harness=claude
+model=default
+effort=default
+{"agent":"claude","agent_status":"idle","pane_id":"w3:p2","cwd":"/tmp/fm-sm.33ehLi/mateh"}
+lock pid in mate home: 265096
