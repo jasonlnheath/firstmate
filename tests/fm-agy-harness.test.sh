@@ -1005,6 +1005,12 @@ EOF
   : > "$case_dir/launch.log"
   : > "$case_dir/tmux-calls.log"
   : > "$case_dir/agy.state"
+  # Moving a claude secondmate to agy: its busy record is still on disk.
+  "$ROOT/bin/fm-busy-event.sh" arm "$home/state" "$id" >/dev/null \
+    || fail "could not seed the earlier claude busy record"
+  "$ROOT/bin/fm-busy-event.sh" apply "$home/state" "$id" idle --current-gen \
+    --source claude-hook --event session-end \
+    || fail "could not close the earlier claude busy record"
 
   out=$(HOME="$home" FM_ROOT_OVERRIDE='' FM_HOME="$home" \
     FM_STATE_OVERRIDE="$home/state" FM_DATA_OVERRIDE="$home/data" \
@@ -1032,6 +1038,8 @@ EOF
   meta="$home/state/$id.meta"
   assert_grep 'harness=agy' "$meta" "agy secondmate meta did not record harness=agy"
   assert_grep 'kind=secondmate' "$meta" "agy secondmate meta did not record kind=secondmate"
+  assert_absent "$home/state/$id.busy-state" "agy secondmate spawn kept the earlier claude busy record"
+  assert_absent "$home/state/$id.busy-gen" "agy secondmate spawn kept the earlier claude busy generation"
   pass "fm-spawn: agy secondmate spawn pre-registers trust, exports FM_HOME, and passes --no-server when supported"
 }
 

@@ -584,9 +584,9 @@
 # source exists. Grok keeps its rendered-tail fallback and is not given a parent
 # turn-end hook. Cursor's transcript binding is written for a secondmate the same way
 # as for a crewmate. Muse, gemini, devin, cortex, and rovo are refused as secondmates.
-# A raw launch command for a claude, pi, pi-signed, or omp secondmate is not armed
-# and retires any arm an earlier launch of that mate left, so its verdict is unknown:
-# the raw command carries no --settings or -e flag to load the wiring.
+# Every launch first retires any arm an earlier launch of that task left. A raw launch
+# command for a claude, pi, pi-signed, or omp secondmate is not armed, so its verdict
+# is unknown: the raw command carries no --settings or -e flag to load the wiring.
 # A claude secondmate gets no Stop busy hook; its home's tracked Stop guard is its
 # only Stop writer, through the .fm-busy-stop pointer in that home. A home whose
 # guard predates that pointer keeps the ordinary Stop idle hook instead.
@@ -6110,20 +6110,21 @@ if [ "$KIND" = secondmate ]; then
   busy_notify_turnend=false
   if [ "$RAW_LAUNCH" -ne 0 ]; then
     case "$HARNESS" in
-    claude* | pi | pi-signed | omp)
-      WIRING_HARNESS=
-      if [ -e "$STATE_REAL/$ID.busy-gen" ]; then
-        "$FM_ROOT/bin/fm-busy-event.sh" retire "$STATE_REAL" "$ID" --current-gen || {
-          echo "error: failed to retire the earlier busy-state contract for $ID" >&2
-          exit 1
-        }
-      fi
-      ;;
+    claude* | pi | pi-signed | omp) WIRING_HARNESS= ;;
     esac
     case "$HARNESS" in
     claude*) rm -f "$WT/.fm-busy-stop" ;;
     esac
   fi
+fi
+# An earlier incarnation's record must not outlive it: a replacement that arms
+# nothing (agy, grok, a raw command) would be read as unknown source-mismatch
+# instead of reaching its own busy source.
+if [ -e "$STATE_REAL/$ID.busy-gen" ]; then
+  "$FM_ROOT/bin/fm-busy-event.sh" retire "$STATE_REAL" "$ID" --current-gen || {
+    echo "error: failed to retire the earlier busy-state contract for $ID" >&2
+    exit 1
+  }
 fi
 BUSY_GEN=
   case "$WIRING_HARNESS" in
