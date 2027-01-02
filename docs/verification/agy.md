@@ -1,6 +1,7 @@
 # Verification: the agy (Antigravity CLI) adapter
 
-Active empirical facts for firstmate's agy adapter (crewmate, scout, local secondmate, and remote secondmate).
+Active empirical facts for firstmate's agy adapter (crewmate, scout, and local secondmate).
+Remote secondmate launches are supported, but no live remote run is recorded.
 The skill tree rooted at [`.agents/skills/harness-adapters/SKILL.md`](../../.agents/skills/harness-adapters/SKILL.md) owns the operating facts through [`references/harness/agy.md`](../../.agents/skills/harness-adapters/references/harness/agy.md); this record owns how they were established and what is still unproven.
 
 ## Subject
@@ -132,7 +133,7 @@ $ herdr agent get w2:p1 --session fm-lab-firstmate-agy-ad-1599574-8823
 
 Herdr tracks agy natively (`antigravity-cli` integration, detected as `agent=agy`), so `fm_backend_herdr_pane_agent_state` returns `live` for every registered agy status and no exit-detection hardening was needed.
 The tmux adapter classifies the anchored process name `agy` as `agent` through the shared name vocabulary in `bin/fm-agent-process-lib.sh`, the muse/omp precedent for short bare-word names.
-agy stays out of the session-lock name vocabulary in `bin/fm-session-lock-lib.sh`, where the other crewmate-only adapters are also absent.
+The session-lock name vocabulary in `bin/fm-session-lock-lib.sh` includes agy under its exact name, so an agy primary or secondmate can hold its home's `state/.lock`.
 
 ## Composer: unknown by design
 
@@ -183,6 +184,8 @@ Two isolated end-to-end labs verified the full primary/secondmate contract witho
 
 ## What is still unproven
 
+No live remote secondmate run is recorded.
+No secondmate launch on the Herdr backend, the only backend a remote secondmate runs on, is recorded either: both secondmate labs were local (tmux and a bare PTY).
 The unauthenticated failure mode was never observed; this host's agy runs signed in, so any auth prompt is a fail-loud credential blocker, not a handled dialog.
 No slash-skill invocation form was verified, so skill invocation stays natural language.
 `--continue` and `--conversation` resume were never exercised; recovery uses deterministic relaunch from the brief on disk.

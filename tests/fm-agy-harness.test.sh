@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Behavior tests for the verified Antigravity CLI crewmate/scout adapter.
+# Behavior tests for the verified Antigravity CLI adapter.
 #
 # The facts pinned here are the ones an agy release could silently change and
 # the ones a wrong guess would make dangerous:

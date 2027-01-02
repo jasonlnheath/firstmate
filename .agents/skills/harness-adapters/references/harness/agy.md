@@ -1,7 +1,8 @@
 # Antigravity CLI
 
 Antigravity's `agy` TUI, verified end to end as a crewmate/scout adapter on 2026-09-10 (`agy 1.2.0` Linux) and as a primary/secondmate adapter on 2026-12-23 (`agy 1.5.28` Linux and `agy 1.6.3` macOS darwin).
-Verified for crewmate, scout, local secondmate, and remote secondmate work; `../../../../../docs/supervision-protocols/agy.md` owns its background-notify wake protocol.
+Verified for crewmate, scout, and local secondmate work; `../../../../../docs/supervision-protocols/agy.md` owns its background-notify wake protocol.
+Remote secondmate launches are supported, but no live remote run is recorded.
 `../../../../../docs/verification/agy.md` owns how every fact below was established and what is still unproven.
 
 ## Operating facts
