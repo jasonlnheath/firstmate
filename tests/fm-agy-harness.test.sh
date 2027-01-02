@@ -1044,7 +1044,7 @@ EOF
 }
 
 test_agy_supervision_instructions_and_hooks() {
-  local out repair host_out case_dir home fakebin sm_wt ss_out stop_out pre_out rc
+  local out repair host_out case_dir home fakebin ss_out stop_out pre_out rc
   out=$("$ROOT/bin/fm-supervision-instructions.sh" --harness agy)
   assert_contains "$out" "SUPERVISION OPERATING INSTRUCTIONS - primary harness: agy" \
     "supervision-instructions did not emit agy header"
