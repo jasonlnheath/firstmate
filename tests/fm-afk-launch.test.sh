@@ -154,6 +154,45 @@ unit_pi_never_launches_the_daemon() {
   done
 }
 
+unit_agy_refuses_every_path_that_needs_the_daemon() {
+  local st out rc case_name mode host cmd
+  st=$(mktemp -d "${TMPDIR:-/tmp}/fm-afk-agy.XXXXXX")
+  mkdir -p "$st/state" "$st/config"
+  agy_launch() {  # <mode> <command...>
+    local agy_mode=$1
+    shift
+    FM_HOME="$st" FM_STATE_OVERRIDE="$st/state" FM_CONFIG_OVERRIDE="$st/config" FM_TEST_HARNESS=agy \
+      FM_AFK_MODE="$agy_mode" FM_SUPERVISOR_TARGET=unused FM_SUPERVISOR_BACKEND=tmux \
+      FM_AFK_LAUNCH_ENTRY="$SLEEPER" "$LAUNCH" "$@" 2>&1
+  }
+  for case_name in away:no-host quiet:no-host quiet:host; do
+    mode=${case_name%:*}
+    host=${case_name#*:}
+    rm -f "$st/config/supervision-host"
+    [ "$host" = no-host ] || printf 'claude\n' > "$st/config/supervision-host"
+    for cmd in enter start start-native; do
+      out=$(agy_launch "$mode" "$cmd"); rc=$?
+      if [ "$rc" -ne 0 ] && printf '%s' "$out" | grep -F 'cannot deliver to an agy primary' >/dev/null \
+        && [ ! -e "$st/state/.afk" ] && [ ! -e "$st/state/.afk-contract" ] \
+        && [ ! -e "$st/state/.afk-daemon-terminal" ]; then
+        pass "agy: $mode $cmd ($host) is refused and writes no state"
+      else
+        fail "agy: $mode $cmd ($host) was not refused cleanly (rc=$rc): $out"
+      fi
+    done
+    out=$(agy_launch "$mode" quiet-check); rc=$?
+    [ "$mode" != quiet ] || quiet_expect 1 'cannot deliver to an agy primary' "agy: quiet-check ($host) must name the refusal"
+  done
+  printf 'claude\n' > "$st/config/supervision-host"
+  out=$(agy_launch away enter --words 'watch the fleet'); rc=$?
+  if [ "$rc" -eq 0 ] && [ -f "$st/state/.afk-contract" ] && [ ! -e "$st/state/.afk" ]; then
+    pass "agy: away enter on a supervision-host home records the posture without a daemon"
+  else
+    fail "agy: away enter on a supervision-host home failed (rc=$rc): $out"
+  fi
+  rm -rf "$st"
+}
+
 # A leaked FM_TEST_HARNESS in a real primary's environment must stay inert: the
 # seam fires only alongside the FM_TEST_SEAM marker that test suites set.
 unit_test_harness_seam_requires_the_marker() {
@@ -1790,6 +1829,7 @@ unit_clear_stale
 unit_enter_records_the_posture_in_one_step_without_a_daemon
 unit_retired_two_step_entry_is_refused
 unit_pi_never_launches_the_daemon
+unit_agy_refuses_every_path_that_needs_the_daemon
 unit_test_harness_seam_requires_the_marker
 unit_pi_enter_stop_does_not_claim_a_daemon_terminal
 unit_daemon_entry_requires_the_record

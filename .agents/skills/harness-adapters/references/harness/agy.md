@@ -59,3 +59,7 @@ Tracked `.agents/hooks.json` registers the primary lifecycle hooks, all relative
 
 `../../../../../docs/supervision-protocols/agy.md` owns the background-notify wake protocol (`run_command` with `WaitMsBeforeAsync: 500`, `IsDaemon` omitted/false, reactive `<SYSTEM_MESSAGE>` completion wake).
 `agy` does not load `.claude/settings.json`, so tracked Claude hooks do not double-fire.
+
+The away-mode injection daemon cannot deliver to an agy primary, because its composer never reads `empty`.
+`../../../../../bin/fm-afk-launch.sh` therefore refuses wherever `/afk` or `/quiet` would need it: away mode works only on a home that runs the supervision host (`../../../../../docs/supervision-host.md`), and quiet mode is unavailable.
+Secondmate sessions are unaffected.
