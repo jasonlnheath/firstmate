@@ -175,7 +175,7 @@ When that script is absent the message still defers to intake classification and
 
 ## Harness wiring
 
-Every supported primary harness was reviewed except omp, whose row below rests on its bundled material rather than a live enumeration.
+Every supported primary harness was reviewed except omp, whose row below rests on its bundled material rather than a live enumeration, and agy, whose tool surface has not been inspected.
 Applicability turns on one question: does the harness expose built-in delegation tools that a primary session could use instead of `bin/fm-spawn.sh`?
 
 | Harness | Delegation surface | Status |
@@ -186,6 +186,7 @@ Applicability turns on one question: does the harness expose built-in delegation
 | omp | present, per bundled material | Not wired and unverified. omp ships a built-in task delegation tool: its bundled docs list `tools/task.md` and the captain-level `task.maxConcurrency` setting governs it. No Firstmate delegation seatbelt is wired for it yet, and its status stays unverified until a live tool enumeration is recorded the way the Codex row was. |
 | OpenCode | present, exact tokens unconfirmed | Not wired pending live verification. See below. |
 | Pi | none, verified on 0.85.1 | Not applicable, verified below: the built-in tool set is exactly `bash`, `edit`, `find`, `grep`, `ls`, `powershell`, `read`, `write`, and no built-in delegates work. Extensions and packages can register tools, so the cheap shape-check (`pi.getAllTools()` name and description scan) stays the live guard, with `--exclude-tools/-xt` as the escape hatch if a delegation tool ever appears. |
+| agy | not inspected | Not wired and unverified. `.agents/hooks.json` registers no delegation matcher, agy does not load `.claude/settings.json`, and no live tool enumeration is recorded. |
 
 ### Codex, verified not applicable
 
